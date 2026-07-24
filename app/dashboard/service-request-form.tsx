@@ -9,19 +9,55 @@ type ServiceType =
   | "domicilio"
   | "consultorio";
 
+type PatientAddress = {
+  postalCode?: string | null;
+  state?: string | null;
+  municipality?: string | null;
+  neighborhood?: string | null;
+  street?: string | null;
+  exteriorNumber?: string | null;
+  interiorNumber?: string | null;
+  references?: string | null;
+};
+
 type ServiceRequestFormProps = {
   userId: string;
+  patientAddress?: PatientAddress;
 };
 
 export default function ServiceRequestForm({
   userId,
+  patientAddress,
 }: ServiceRequestFormProps) {
+  const formattedPatientAddress = [
+    patientAddress?.street,
+    patientAddress?.exteriorNumber
+      ? `EXT. ${patientAddress.exteriorNumber}`
+      : null,
+    patientAddress?.interiorNumber
+      ? `INT. ${patientAddress.interiorNumber}`
+      : null,
+    patientAddress?.neighborhood,
+    patientAddress?.municipality,
+    patientAddress?.state,
+    patientAddress?.postalCode
+      ? `C.P. ${patientAddress.postalCode}`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(", ");
+
+  const [attentionAddress, setAttentionAddress] = useState(
+    formattedPatientAddress
+  );
+
+  const [addressReferences, setAddressReferences] = useState(
+    patientAddress?.references ?? ""
+  );
   const [serviceType, setServiceType] =
     useState<ServiceType>("videollamada");
   const [reason, setReason] = useState("");
   const [symptoms, setSymptoms] = useState("");
-  const [attentionAddress, setAttentionAddress] = useState("");
-  const [addressReferences, setAddressReferences] = useState("");
   const [latitude, setLatitude] = useState("");
   const [longitude, setLongitude] = useState("");
   const [loading, setLoading] = useState(false);
@@ -158,7 +194,7 @@ export default function ServiceRequestForm({
         />
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+{/*      <div className="grid gap-4 sm:grid-cols-2">
         <div>
           <label
             htmlFor="latitude"
@@ -194,7 +230,7 @@ export default function ServiceRequestForm({
             className="w-full rounded-lg border border-slate-300 px-4 py-3 text-slate-900"
           />
         </div>
-      </div>
+      </div> */}
 
       <button
         type="submit"
