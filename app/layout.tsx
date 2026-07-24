@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Portal AikuCare",
+  title: "AikuCare - Portal de pacientes",
   description: "Portal para la gestión de pacientes de AikuCare",
 };
 

@@ -1,0 +1,322 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import PortalShell from "@/app/components/portal-shell";
+import DoctorAssignment from "@/app/dashboard/doctor-assignment";
+import { createClient } from "@/lib/supabase/server";
+
+type AdminRequestsPageProps = {
+  searchParams: Promise<{
+    page?: string;
+    status?: string;
+  }>;
+};
+
+const PAGE_SIZE = 20;
+
+const allowedStatuses = [
+  "todos",
+  "pendiente",
+  "asignada",
+  "aceptada",
+  "completada",
+  "cancelada",
+];
+
+function formatServiceType(serviceType: string) {
+  const labels: Record<string, string> = {
+    llamada: "Consulta por llamada",
+    domicilio: "Atención a domicilio",
+    videollamada: "Consulta por videollamada",
+  };
+
+  return labels[serviceType] ?? serviceType;
+}
+
+function formatRequestDate(date: string) {
+  return new Intl.DateTimeFormat("es-MX", {
+    day: "2-digit",
+    month: "long",
+    year: "numeric",
+  }).format(new Date(date));
+}
+
+function getStatusStyles(status: string) {
+  const styles: Record<string, string> = {
+    pendiente: "bg-amber-100 text-amber-700",
+    asignada: "bg-blue-100 text-blue-700",
+    aceptada: "bg-emerald-100 text-emerald-700",
+    completada: "bg-green-100 text-green-700",
+    cancelada: "bg-red-100 text-red-700",
+  };
+
+  return styles[status] ?? "bg-slate-100 text-slate-700";
+}
+
+export default async function AdminRequestsPage({
+  searchParams,
+}: AdminRequestsPageProps) {
+  const supabase = await createClient();
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    redirect("/");
+  }
+
+  const { data: currentProfile } = await supabase
+    .from("profiles")
+    .select("full_name, role")
+    .eq("id", user.id)
+    .single();
+
+  if (currentProfile?.role !== "admin") {
+    redirect("/dashboard");
+  }
+
+  const params = await searchParams;
+
+  const requestedPage = Number(params.page ?? "1");
+
+  const currentPage =
+    Number.isInteger(requestedPage) && requestedPage > 0
+      ? requestedPage
+      : 1;
+
+  const requestedStatus = params.status ?? "todos";
+
+  const currentStatus = allowedStatuses.includes(requestedStatus)
+    ? requestedStatus
+    : "todos";
+
+  const from = (currentPage - 1) * PAGE_SIZE;
+  const to = from + PAGE_SIZE - 1;
+
+  let requestsQuery = supabase
+    .from("service_requests")
+    .select(
+      `
+        id,
+        service_type,
+        reason,
+        status,
+        requested_at,
+        patient_id,
+        doctor_id
+      `,
+      { count: "exact" },
+    )
+    .order("requested_at", { ascending: false });
+
+  if (currentStatus !== "todos") {
+    requestsQuery = requestsQuery.eq("status", currentStatus);
+  }
+
+  const {
+    data: requests,
+    count,
+    error: requestsError,
+  } = await requestsQuery.range(from, to);
+
+  if (requestsError) {
+    console.error(
+      "Error al consultar solicitudes:",
+      requestsError.message,
+    );
+  }
+
+  const { data: doctorProfiles, error: doctorsError } = await supabase
+    .from("profiles")
+    .select("id, full_name")
+    .eq("role", "doctor")
+    .eq("active", true)
+    .order("full_name");
+
+  if (doctorsError) {
+    console.error(
+      "Error al consultar médicos:",
+      doctorsError.message,
+    );
+  }
+
+  const doctors =
+    doctorProfiles?.map((doctor) => ({
+      id: doctor.id,
+      full_name: doctor.full_name,
+    })) ?? [];
+
+  const totalRequests = count ?? 0;
+  const totalPages = Math.max(
+    1,
+    Math.ceil(totalRequests / PAGE_SIZE),
+  );
+
+  if (currentPage > totalPages && totalRequests > 0) {
+    redirect(
+      `/admin/solicitudes?page=${totalPages}&status=${currentStatus}`,
+    );
+  }
+
+  function buildPageUrl(page: number) {
+    return `/admin/solicitudes?page=${page}&status=${currentStatus}`;
+  }
+
+  return (
+    <PortalShell
+      fullName={currentProfile?.full_name}
+      email={user.email}
+    >
+      <section className="rounded-2xl bg-white p-5 shadow-sm sm:p-8">
+        <div className="flex flex-col gap-4 border-b border-slate-200 pb-6 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-sm font-medium text-slate-500">
+              Administración
+            </p>
+
+            <h1 className="mt-2 text-3xl font-semibold text-slate-900">
+              Solicitudes
+            </h1>
+
+            <p className="mt-2 text-sm text-slate-600">
+              Consulta las solicitudes y asigna médicos.
+            </p>
+          </div>
+
+          <Link
+            href="/dashboard"
+            className="inline-flex w-fit items-center justify-center rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+          >
+            Volver al dashboard
+          </Link>
+        </div>
+
+        <div className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <form
+            action="/admin/solicitudes"
+            className="w-full sm:max-w-xs"
+          >
+            <label
+              htmlFor="status"
+              className="text-sm font-medium text-slate-700"
+            >
+              Filtrar por estado
+            </label>
+
+            <div className="mt-2 flex gap-2">
+              <select
+                id="status"
+                name="status"
+                defaultValue={currentStatus}
+                className="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-[#123f53]"
+              >
+                <option value="todos">Todos</option>
+                <option value="pendiente">Pendientes</option>
+                <option value="asignada">Asignadas</option>
+                <option value="aceptada">Aceptadas</option>
+                <option value="completada">Completadas</option>
+                <option value="cancelada">Canceladas</option>
+              </select>
+
+              <button
+                type="submit"
+                className="rounded-xl bg-[#123f53] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0f3445]"
+              >
+                Filtrar
+              </button>
+            </div>
+          </form>
+
+          <div className="text-sm text-slate-500">
+            <p>{totalRequests} solicitudes encontradas</p>
+            <p className="mt-1">
+              Página {currentPage} de {totalPages}
+            </p>
+          </div>
+        </div>
+
+        <div className="mt-6 space-y-4">
+          {requests?.length ? (
+            requests.map((request) => (
+              <article
+                key={request.id}
+                className="rounded-2xl border border-slate-200 bg-slate-50 p-5"
+              >
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                  <div className="flex min-w-0 gap-4">
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white text-xl text-[#123f53] shadow-sm">
+                      {request.service_type === "domicilio"
+                        ? "⌂"
+                        : request.service_type === "videollamada"
+                          ? "◉"
+                          : "☎"}
+                    </div>
+
+                    <div className="min-w-0">
+                      <p className="font-semibold text-slate-900">
+                        {formatServiceType(request.service_type)}
+                      </p>
+
+                      <p className="mt-1 text-sm text-slate-500">
+                        {formatRequestDate(request.requested_at)}
+                      </p>
+
+                      <p className="mt-3 text-sm leading-6 text-slate-700">
+                        {request.reason}
+                      </p>
+                    </div>
+                  </div>
+
+                  <span
+                    className={`w-fit rounded-full px-3 py-1 text-xs font-semibold capitalize ${getStatusStyles(
+                      request.status,
+                    )}`}
+                  >
+                    {request.status}
+                  </span>
+                </div>
+
+                {request.status === "pendiente" && (
+                  <div className="mt-5 border-t border-slate-200 pt-5">
+                    <DoctorAssignment
+                      requestId={request.id}
+                      doctors={doctors}
+                    />
+                  </div>
+                )}
+              </article>
+            ))
+          ) : (
+            <div className="rounded-xl border border-dashed border-slate-300 p-10 text-center">
+              <p className="text-slate-600">
+                No hay solicitudes con este filtro.
+              </p>
+            </div>
+          )}
+        </div>
+
+        <div className="mt-8 flex items-center justify-between border-t border-slate-200 pt-6">
+          {currentPage > 1 ? (
+            <Link
+              href={buildPageUrl(currentPage - 1)}
+              className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+            >
+              ← Anterior
+            </Link>
+          ) : (
+            <span />
+          )}
+
+          {currentPage < totalPages && (
+            <Link
+              href={buildPageUrl(currentPage + 1)}
+              className="rounded-xl bg-[#123f53] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#0f3445]"
+            >
+              Siguiente →
+            </Link>
+          )}
+        </div>
+      </section>
+    </PortalShell>
+  );
+}

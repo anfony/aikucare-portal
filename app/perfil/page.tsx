@@ -1,6 +1,5 @@
 
 import { redirect } from "next/navigation";
-import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import PortalHeader from "../components/portal-header";
 import PatientProfileForm from "../dashboard/patient-profile-form";

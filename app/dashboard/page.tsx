@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import RoleSelector from "./role-selector";
-import DoctorAssignment from "./doctor-assignment";
 import PortalShell from "../components/portal-shell";
 import { createClient } from "@/lib/supabase/server";
 import AcceptRequestButton from "./accept-request-button";
+import CancelRequestButton from "./cancel-request-button";
+import CompleteRequestButton from "./complete-request-button";
 
 export default async function DashboardPage() {
   const supabase = await createClient();
@@ -27,10 +27,100 @@ export default async function DashboardPage() {
     console.error("Error al obtener perfil:", profileError.message);
   }
 
-  const { data: patientProfile, error: patientProfileError } = await supabase
-    .from("patient_profiles")
-    .select(
-      `
+  let adminStats = {
+    totalUsers: 0,
+    totalPatients: 0,
+    totalDoctors: 0,
+    pendingRequests: 0,
+  };
+
+  let recentRequests:
+    | {
+        id: string;
+        service_type: string;
+        reason: string;
+        status: string;
+        requested_at: string;
+      }[]
+    | null = [];
+
+  if (profile?.role === "admin") {
+    const [
+      usersResult,
+      patientsResult,
+      doctorsResult,
+      pendingResult,
+      recentRequestsResult,
+    ] = await Promise.all([
+      supabase.from("profiles").select("id", { count: "exact", head: true }),
+
+      supabase
+        .from("profiles")
+        .select("id", { count: "exact", head: true })
+        .eq("role", "cliente"),
+
+      supabase
+        .from("profiles")
+        .select("id", { count: "exact", head: true })
+        .eq("role", "doctor"),
+
+      supabase
+        .from("service_requests")
+        .select("id", { count: "exact", head: true })
+        .eq("status", "pendiente"),
+
+      supabase
+        .from("service_requests")
+        .select("id, service_type, reason, status, requested_at")
+        .order("requested_at", { ascending: false })
+        .limit(5),
+    ]);
+
+    adminStats = {
+      totalUsers: usersResult.count ?? 0,
+      totalPatients: patientsResult.count ?? 0,
+      totalDoctors: doctorsResult.count ?? 0,
+      pendingRequests: pendingResult.count ?? 0,
+    };
+
+    recentRequests = recentRequestsResult.data;
+  }
+
+  type ServiceRequest = {
+    id: string;
+    service_type: string;
+    reason: string;
+    status: string;
+    requested_at: string;
+  };
+
+  type DoctorRequest = ServiceRequest & {
+    scheduled_at: string | null;
+  };
+
+  type PatientProfile = {
+    medical_record_number: string | null;
+    birth_date: string | null;
+    postal_code: string | null;
+    state: string | null;
+    municipality: string | null;
+    neighborhood: string | null;
+    street: string | null;
+    exterior_number: string | null;
+    interior_number: string | null;
+  };
+
+  let patientProfile: PatientProfile | null = null;
+  let serviceRequests: ServiceRequest[] = [];
+  let doctorRequests: DoctorRequest[] = [];
+  let availableRequests: ServiceRequest[] = [];
+
+  if (profile?.role === "cliente") {
+    const [patientProfileResult, serviceRequestsResult] = await Promise.all([
+      supabase
+        .from("patient_profiles")
+        .select(
+          `
         medical_record_number,
         birth_date,
         postal_code,
@@ -40,96 +130,68 @@ export default async function DashboardPage() {
         street,
         exterior_number,
         interior_number
-    `,
-    )
-    .eq("id", user.id)
-    .maybeSingle();
+      `,
+        )
+        .eq("id", user.id)
+        .maybeSingle(),
 
-  if (patientProfileError) {
-    console.error(
-      "Error al obtener el perfil del paciente:",
-      patientProfileError.message,
-    );
+      supabase
+        .from("service_requests")
+        .select("id, service_type, reason, status, requested_at")
+        .eq("patient_id", user.id)
+        .order("requested_at", { ascending: false }),
+    ]);
+
+    if (patientProfileResult.error) {
+      console.error(
+        "Error al obtener el perfil del paciente:",
+        patientProfileResult.error.message,
+      );
+    }
+
+    if (serviceRequestsResult.error) {
+      console.error(
+        "Error al obtener solicitudes:",
+        serviceRequestsResult.error.message,
+      );
+    }
+
+    patientProfile = patientProfileResult.data;
+    serviceRequests = serviceRequestsResult.data ?? [];
   }
 
-  const { data: profiles, error: profilesError } = await supabase
-    .from("profiles")
-    .select("id, full_name, role, active, created_at")
-    .order("created_at", { ascending: false });
+  if (profile?.role === "doctor") {
+    const [doctorRequestsResult, availableRequestsResult] = await Promise.all([
+      supabase
+        .from("service_requests")
+        .select("id, service_type, reason, status, requested_at, scheduled_at")
+        .eq("doctor_id", user.id)
+        .order("requested_at", { ascending: false }),
 
-  if (profilesError) {
-    console.error("Error al obtener usuarios:", profilesError.message);
-  }
+      supabase
+        .from("service_requests")
+        .select("id, service_type, reason, status, requested_at")
+        .is("doctor_id", null)
+        .eq("status", "pendiente")
+        .order("requested_at", { ascending: false }),
+    ]);
 
-  const doctors =
-    profiles
-      ?.filter((item) => item.role === "doctor" && item.active)
-      .map((item) => ({
-        id: item.id,
-        full_name: item.full_name,
-      })) ?? [];
+    if (doctorRequestsResult.error) {
+      console.error(
+        "Error al obtener solicitudes asignadas:",
+        doctorRequestsResult.error.message,
+      );
+    }
 
-  const { data: serviceRequests, error: serviceRequestsError } = await supabase
-    .from("service_requests")
-    .select("id, service_type, reason, status, requested_at")
-    .eq("patient_id", user.id)
-    .order("requested_at", { ascending: false });
+    if (availableRequestsResult.error) {
+      console.error(
+        "Error al obtener solicitudes disponibles:",
+        availableRequestsResult.error.message,
+      );
+    }
 
-  if (serviceRequestsError) {
-    console.error(
-      "Error al obtener solicitudes:",
-      serviceRequestsError.message,
-    );
-  }
-
-  const { data: allRequests, error: allRequestsError } = await supabase
-    .from("service_requests")
-    .select(
-      `
-        id,
-        service_type,
-        reason,
-        status,
-        requested_at,
-        patient_id,
-        doctor_id
-    `,
-    )
-    .order("requested_at", { ascending: false });
-
-  if (allRequestsError) {
-    console.error(
-      "Error al obtener todas las solicitudes:",
-      allRequestsError.message,
-    );
-  }
-
-  const { data: doctorRequests, error: doctorRequestsError } = await supabase
-    .from("service_requests")
-    .select("id, service_type, reason, status, requested_at, scheduled_at")
-    .eq("doctor_id", user.id)
-    .order("requested_at", { ascending: false });
-
-  if (doctorRequestsError) {
-    console.error(
-      "Error al obtener solicitudes asignadas:",
-      doctorRequestsError.message,
-    );
-  }
-
-  const { data: availableRequests, error: availableRequestsError } =
-    await supabase
-      .from("service_requests")
-      .select("id, service_type, reason, status, requested_at")
-      .is("doctor_id", null)
-      .eq("status", "pendiente")
-      .order("requested_at", { ascending: false });
-
-  if (availableRequestsError) {
-    console.error(
-      "Error al obtener solicitudes disponibles:",
-      availableRequestsError.message,
-    );
+    doctorRequests = doctorRequestsResult.data ?? [];
+    availableRequests = availableRequestsResult.data ?? [];
   }
 
   function formatServiceType(serviceType: string) {
@@ -200,6 +262,16 @@ export default async function DashboardPage() {
     .filter(Boolean)
     .join(", ");
 
+  const activeRequests =
+    serviceRequests?.filter((request) =>
+      ["pendiente", "asignada", "aceptada"].includes(request.status),
+    ) ?? [];
+
+  const completedRequests =
+    serviceRequests?.filter((request) =>
+      ["completada", "cancelada"].includes(request.status),
+    ) ?? [];
+
   return (
     <PortalShell fullName={profile?.full_name} email={user.email}>
       <section className="rounded-2xl bg-white p-5 shadow-sm sm:p-8">
@@ -224,30 +296,30 @@ export default async function DashboardPage() {
           </div>
           {profile?.role === "cliente" && (
             <Link
-                href="/solicitudes/nueva"
-                className="inline-flex w-fit self-start items-center justify-center rounded-xl bg-[#123f53] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0f3445] md:self-auto"
+              href="/solicitudes/nueva"
+              className="inline-flex w-fit self-start items-center justify-center rounded-xl bg-[#123f53] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0f3445] md:self-auto"
             >
-                <span className="mr-2 text-lg">+</span>
-                Nueva solicitud
+              <span className="mr-2 text-lg">+</span>
+              Nueva solicitud
             </Link>
           )}
         </div>
         {profile?.role === "cliente" && (
           <div className="mt-8 grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
             <section>
-              <div>
+              <div className="flex items-center gap-3">
                 <h2 className="text-xl font-semibold text-slate-900">
-                  Mis solicitudes
+                  Solicitudes activas
                 </h2>
 
-                <p className="mt-1 text-sm text-slate-600">
-                  Consulta el estado de tus solicitudes de atención.
-                </p>
+                <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">
+                  {activeRequests.length}
+                </span>
               </div>
 
               <div className="mt-4 space-y-3">
-                {serviceRequests?.length ? (
-                  serviceRequests.map((request) => (
+                {activeRequests.length ? (
+                  activeRequests.map((request) => (
                     <div
                       key={request.id}
                       className="group flex flex-col gap-4 rounded-xl border border-slate-200 bg-white p-4 transition hover:border-slate-300 hover:shadow-sm sm:flex-row sm:items-center sm:justify-between"
@@ -273,6 +345,13 @@ export default async function DashboardPage() {
                           <p className="mt-2 line-clamp-2 text-sm text-slate-700">
                             {request.reason}
                           </p>
+                          {["pendiente", "asignada"].includes(
+                            request.status,
+                          ) && (
+                            <div className="mt-3">
+                              <CancelRequestButton requestId={request.id} />
+                            </div>
+                          )}
                         </div>
                       </div>
 
@@ -369,140 +448,338 @@ export default async function DashboardPage() {
                 Ver y editar mi perfil →
               </Link>
             </aside>
-          </div>
-        )}
-        {profile?.role === "doctor" && (
-          <div className="mt-8">
-            <h2 className="text-xl font-semibold text-slate-900">
-              Solicitudes disponibles
-            </h2>
+            <div className="mt-8">
+              <div className="flex items-center gap-3">
+                <h2 className="text-xl font-semibold text-slate-900">
+                  Historial reciente
+                </h2>
 
-            <div className="mt-4 space-y-3">
-              {availableRequests?.length ? (
-                availableRequests.map((request) => (
-                  <div
-                    key={request.id}
-                    className="rounded-lg border border-slate-200 p-4"
-                  >
-                    <p className="font-medium text-slate-900">
-                      {request.service_type}
+                <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-600">
+                  {completedRequests.length}
+                </span>
+              </div>
+
+              <p className="mt-1 text-sm text-slate-600">
+                Consulta tus solicitudes completadas o canceladas.
+              </p>
+
+              <div className="mt-4 space-y-3">
+                {completedRequests.length ? (
+                  completedRequests.slice(0, 5).map((request) => (
+                    <div
+                      key={request.id}
+                      className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="flex min-w-0 items-start gap-4">
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-lg text-[#123f53] shadow-sm">
+                          {request.status === "completada" ? "✓" : "×"}
+                        </div>
+
+                        <div className="min-w-0">
+                          <p className="font-semibold text-slate-900">
+                            {formatServiceType(request.service_type)}
+                          </p>
+
+                          <p className="mt-1 text-sm text-slate-500">
+                            {formatRequestDate(request.requested_at)}
+                          </p>
+
+                          <p className="mt-2 line-clamp-2 text-sm text-slate-700">
+                            {request.reason}
+                          </p>
+                        </div>
+                      </div>
+
+                      <span
+                        className={`w-fit rounded-full px-3 py-1 text-xs font-semibold capitalize ${getStatusStyles(
+                          request.status,
+                        )}`}
+                      >
+                        {request.status}
+                      </span>
+                    </div>
+                  ))
+                ) : (
+                  <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center">
+                    <p className="text-slate-600">
+                      Todavía no tienes solicitudes en el historial.
                     </p>
-
-                    <p className="mt-1 text-sm text-slate-600">
-                      Estado: {request.status}
-                    </p>
-
-                    <p className="mt-2 text-sm text-slate-700">
-                      {request.reason}
-                    </p>
-
-                    <AcceptRequestButton requestId={request.id} />
                   </div>
-                ))
-              ) : (
-                <p className="text-slate-600">
-                  No hay solicitudes disponibles.
-                </p>
-              )}
+                )}
+              </div>
             </div>
           </div>
         )}
+
         {profile?.role === "doctor" && (
-          <div className="mt-8">
-            <h2 className="text-xl font-semibold text-slate-900">
-              Solicitudes asignadas
-            </h2>
+          <div className="mt-8 grid gap-6 xl:grid-cols-2">
+            {/* Solicitudes disponibles */}
+            <section className="rounded-2xl border border-slate-200 bg-slate-50 p-5">
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <h2 className="text-xl font-semibold text-slate-900">
+                    Solicitudes disponibles
+                  </h2>
 
-            <div className="mt-4 space-y-3">
-              {doctorRequests?.length ? (
-                doctorRequests.map((request) => (
-                  <div
-                    key={request.id}
-                    className="rounded-lg border border-slate-200 p-4"
-                  >
-                    <p className="font-medium text-slate-900">
-                      {request.service_type}
-                    </p>
-
-                    <p className="mt-1 text-sm text-slate-600">
-                      Estado: {request.status}
-                    </p>
-
-                    <p className="mt-2 text-sm text-slate-700">
-                      {request.reason}
-                    </p>
-                  </div>
-                ))
-              ) : (
-                <p className="text-slate-600">
-                  No tienes solicitudes asignadas.
-                </p>
-              )}
-            </div>
-          </div>
-        )}
-        {profile?.role === "admin" && (
-          <div className="mt-8">
-            <h2 className="text-xl font-semibold text-slate-900">
-              Usuarios registrados
-            </h2>
-
-            <div className="mt-4 space-y-3">
-              {profiles?.map((item) => (
-                <div
-                  key={item.id}
-                  className="rounded-lg border border-slate-200 p-4"
-                >
-                  <p className="font-medium text-slate-900">
-                    {item.full_name || "Sin nombre"}
+                  <p className="mt-1 text-sm text-slate-600">
+                    Solicitudes pendientes que todavía no tienen médico
+                    asignado.
                   </p>
-
-                  <p className="text-sm text-slate-600">Rol: {item.role}</p>
-                  {item.id !== user.id && (
-                    <RoleSelector profileId={item.id} currentRole={item.role} />
-                  )}
                 </div>
-              ))}
-            </div>
+
+                <span className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-slate-600 shadow-sm">
+                  {availableRequests?.length ?? 0}
+                </span>
+              </div>
+
+              <div className="mt-5 space-y-4">
+                {availableRequests?.length ? (
+                  availableRequests.map((request) => (
+                    <article
+                      key={request.id}
+                      className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+                    >
+                      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                        <div className="flex min-w-0 gap-4">
+                          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-xl text-[#123f53]">
+                            {request.service_type === "domicilio"
+                              ? "⌂"
+                              : request.service_type === "videollamada"
+                                ? "◉"
+                                : "☎"}
+                          </div>
+
+                          <div className="min-w-0">
+                            <p className="font-semibold text-slate-900">
+                              {formatServiceType(request.service_type)}
+                            </p>
+
+                            <p className="mt-1 text-sm text-slate-500">
+                              {formatRequestDate(request.requested_at)}
+                            </p>
+
+                            <p className="mt-3 line-clamp-3 text-sm leading-6 text-slate-700">
+                              {request.reason}
+                            </p>
+                          </div>
+                        </div>
+
+                        <span className="w-fit rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-700">
+                          Pendiente
+                        </span>
+                      </div>
+
+                      <div className="mt-4 border-t border-slate-100 pt-4">
+                        <AcceptRequestButton requestId={request.id} />
+                      </div>
+                    </article>
+                  ))
+                ) : (
+                  <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">
+                    <p className="text-slate-600">
+                      No hay solicitudes disponibles.
+                    </p>
+                  </div>
+                )}
+              </div>
+            </section>
+
+            {/* Solicitudes asignadas */}
+            <section className="rounded-2xl border border-slate-200 bg-slate-50 p-5">
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <h2 className="text-xl font-semibold text-slate-900">
+                    Mis solicitudes
+                  </h2>
+
+                  <p className="mt-1 text-sm text-slate-600">
+                    Atenciones que tienes asignadas actualmente.
+                  </p>
+                </div>
+
+                <span className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-slate-600 shadow-sm">
+                  {doctorRequests?.length ?? 0}
+                </span>
+              </div>
+
+              <div className="mt-5 space-y-4">
+                {doctorRequests?.length ? (
+                  doctorRequests.map((request) => (
+                    <article
+                      key={request.id}
+                      className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+                    >
+                      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                        <div className="flex min-w-0 gap-4">
+                          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-xl text-emerald-700">
+                            {request.service_type === "domicilio"
+                              ? "⌂"
+                              : request.service_type === "videollamada"
+                                ? "◉"
+                                : "☎"}
+                          </div>
+
+                          <div className="min-w-0">
+                            <p className="font-semibold text-slate-900">
+                              {formatServiceType(request.service_type)}
+                            </p>
+
+                            <p className="mt-1 text-sm text-slate-500">
+                              {formatRequestDate(request.requested_at)}
+                            </p>
+
+                            <p className="mt-3 line-clamp-3 text-sm leading-6 text-slate-700">
+                              {request.reason}
+                            </p>
+                          </div>
+                        </div>
+
+                        <span
+                          className={`w-fit rounded-full px-3 py-1 text-xs font-semibold capitalize ${getStatusStyles(
+                            request.status,
+                          )}`}
+                        >
+                          {request.status}
+                        </span>
+                      </div>
+
+                      {request.status === "aceptada" && (
+                        <div className="mt-4 border-t border-slate-100 pt-4">
+                          <CompleteRequestButton requestId={request.id} />
+                        </div>
+                      )}
+                    </article>
+                  ))
+                ) : (
+                  <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">
+                    <p className="text-slate-600">
+                      No tienes solicitudes asignadas.
+                    </p>
+                  </div>
+                )}
+              </div>
+            </section>
           </div>
         )}
+
         {profile?.role === "admin" && (
-          <div className="mt-8">
-            <h2 className="text-xl font-semibold text-slate-900">
-              Solicitudes de atención
-            </h2>
-
-            <div className="mt-4 space-y-3">
-              {allRequests?.length ? (
-                allRequests.map((request) => (
-                  <div
-                    key={request.id}
-                    className="rounded-lg border border-slate-200 p-4"
-                  >
-                    <p className="font-medium text-slate-900">
-                      {request.service_type}
-                    </p>
-
-                    <p className="mt-1 text-sm text-slate-600">
-                      Estado: {request.status}
-                    </p>
-
-                    <p className="mt-2 text-sm text-slate-700">
-                      {request.reason}
-                    </p>
-                    {request.status === "pendiente" && (
-                      <DoctorAssignment
-                        requestId={request.id}
-                        doctors={doctors}
-                      />
-                    )}
-                  </div>
-                ))
-              ) : (
-                <p className="text-slate-600">
-                  No hay solicitudes registradas.
+          <div className="mt-8 space-y-8">
+            <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5">
+                <p className="text-sm font-medium text-slate-500">
+                  Usuarios registrados
                 </p>
-              )}
+
+                <p className="mt-2 text-3xl font-semibold text-slate-900">
+                  {adminStats.totalUsers}
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5">
+                <p className="text-sm font-medium text-slate-500">Pacientes</p>
+
+                <p className="mt-2 text-3xl font-semibold text-slate-900">
+                  {adminStats.totalPatients}
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5">
+                <p className="text-sm font-medium text-slate-500">Médicos</p>
+
+                <p className="mt-2 text-3xl font-semibold text-slate-900">
+                  {adminStats.totalDoctors}
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-amber-200 bg-amber-50 p-5">
+                <p className="text-sm font-medium text-amber-700">
+                  Solicitudes pendientes
+                </p>
+
+                <p className="mt-2 text-3xl font-semibold text-amber-900">
+                  {adminStats.pendingRequests}
+                </p>
+              </div>
+            </section>
+
+            <div>
+              <section className="rounded-2xl border border-slate-200 bg-slate-50 p-5">
+                <div>
+                  <h2 className="text-xl font-semibold text-slate-900">
+                    Solicitudes recientes
+                  </h2>
+
+                  <p className="mt-1 text-sm text-slate-600">
+                    Últimas 5 solicitudes registradas en el portal.
+                  </p>
+                </div>
+
+                <div className="mt-5 space-y-4">
+                  {recentRequests?.length ? (
+                    recentRequests.map((request) => (
+                      <article
+                        key={request.id}
+                        className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+                      >
+                        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                          <div className="flex min-w-0 gap-4">
+                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-xl text-[#123f53]">
+                              {request.service_type === "domicilio"
+                                ? "⌂"
+                                : request.service_type === "videollamada"
+                                  ? "◉"
+                                  : "☎"}
+                            </div>
+
+                            <div className="min-w-0">
+                              <p className="font-semibold text-slate-900">
+                                {formatServiceType(request.service_type)}
+                              </p>
+
+                              <p className="mt-1 text-sm text-slate-500">
+                                {formatRequestDate(request.requested_at)}
+                              </p>
+
+                              <p className="mt-3 line-clamp-3 text-sm leading-6 text-slate-700">
+                                {request.reason}
+                              </p>
+                            </div>
+                          </div>
+
+                          <span
+                            className={`w-fit rounded-full px-3 py-1 text-xs font-semibold capitalize ${getStatusStyles(
+                              request.status,
+                            )}`}
+                          >
+                            {request.status}
+                          </span>
+                        </div>
+                      </article>
+                    ))
+                  ) : (
+                    <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">
+                      <p className="text-slate-600">
+                        No hay solicitudes registradas.
+                      </p>
+                    </div>
+                  )}
+                  <div className="mt-6 flex flex-wrap gap-3">
+                    <Link
+                      href="/admin/solicitudes"
+                      className="rounded-xl bg-[#123f53] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0f3445]"
+                    >
+                      Ver todas las solicitudes
+                    </Link>
+
+                    <Link
+                      href="/admin/usuarios"
+                      className="rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+                    >
+                      Administrar usuarios
+                    </Link>
+                  </div>
+                </div>
+              </section>
             </div>
           </div>
         )}
