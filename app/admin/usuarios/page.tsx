@@ -74,6 +74,7 @@ export default async function AdminUsersPage({
     <PortalShell
       fullName={currentProfile?.full_name}
       email={user.email}
+      role={currentProfile?.role}
     >
       <section className="rounded-2xl bg-white p-5 shadow-sm sm:p-8">
         <div className="flex flex-col gap-4 border-b border-slate-200 pb-6 sm:flex-row sm:items-center sm:justify-between">

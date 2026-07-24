@@ -10,33 +10,68 @@ type PortalShellProps = {
   children: ReactNode;
   fullName?: string | null;
   email?: string | null;
+  role?: string | null;
 };
 
-const navigation = [
-  {
-    label: "Inicio",
-    href: "/dashboard",
-    icon: "⌂",
-  },
-  {
-    label: "Mi perfil",
-    href: "/perfil",
-    icon: "○",
-  },
-  {
-    label: "Solicitar atención",
-    href: "/solicitudes/nueva",
-    icon: "+",
-  },
-];
+function getNavigation(role?: string | null) {
+  if (role === "admin") {
+    return [
+      {
+        label: "Inicio",
+        href: "/dashboard",
+        icon: "⌂",
+      },
+      {
+        label: "Usuarios",
+        href: "/admin/usuarios",
+        icon: "♙",
+      },
+      {
+        label: "Solicitudes",
+        href: "/admin/solicitudes",
+        icon: "☷",
+      },
+    ];
+  }
+
+  if (role === "doctor") {
+    return [
+      {
+        label: "Inicio",
+        href: "/dashboard",
+        icon: "⌂",
+      },
+    ];
+  }
+
+  return [
+    {
+      label: "Inicio",
+      href: "/dashboard",
+      icon: "⌂",
+    },
+    {
+      label: "Mi perfil",
+      href: "/perfil",
+      icon: "○",
+    },
+    {
+      label: "Solicitar atención",
+      href: "/solicitudes/nueva",
+      icon: "+",
+    },
+  ];
+}
 
 export default function PortalShell({
   children,
   fullName,
   email,
+  role,
 }: PortalShellProps) {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
+  const navigation = getNavigation(role);
 
   function isActive(href: string) {
     if (href === "/dashboard") {
@@ -106,7 +141,7 @@ export default function PortalShell({
 
             return (
               <Link
-                key={item.href}
+                key={`${item.href}-${item.label}`}
                 href={item.href}
                 onClick={() => setMenuOpen(false)}
                 className={`flex items-center gap-4 rounded-xl px-4 py-3 text-sm font-medium transition ${

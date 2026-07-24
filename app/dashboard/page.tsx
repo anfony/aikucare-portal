@@ -273,7 +273,7 @@ export default async function DashboardPage() {
     ) ?? [];
 
   return (
-    <PortalShell fullName={profile?.full_name} email={user.email}>
+    <PortalShell fullName={profile?.full_name} email={user.email} role={profile?.role}>
       <section className="rounded-2xl bg-white p-5 shadow-sm sm:p-8">
         <div className="flex flex-col gap-6 border-b border-slate-200 pb-6 md:flex-row md:items-center md:justify-between">
           <div>
