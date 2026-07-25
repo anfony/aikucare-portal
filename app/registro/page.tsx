@@ -34,9 +34,7 @@ export default function RegistroPage() {
       return;
     }
 
-    setMessage(
-      "Cuenta creada. Revisa tu correo para confirmar tu registro."
-    );
+    setMessage("Cuenta creada. Revisa tu correo para confirmar tu registro.");
 
     setFullName("");
     setEmail("");
@@ -47,9 +45,7 @@ export default function RegistroPage() {
   return (
     <main className="flex min-h-screen items-center justify-center bg-slate-100 px-4 py-10">
       <section className="w-full max-w-md rounded-2xl bg-white p-8 shadow-lg">
-        <h1 className="text-3xl font-semibold text-slate-900">
-          Crear cuenta
-        </h1>
+        <h1 className="text-3xl font-semibold text-slate-900">Crear cuenta</h1>
 
         <p className="mt-2 text-sm text-slate-600">
           Regístrate como cliente de AikuCare.
@@ -110,21 +106,22 @@ export default function RegistroPage() {
               autoComplete="new-password"
               className="w-full rounded-lg border border-slate-300 px-4 py-3 text-slate-900"
             />
+            <Link
+              href="/recuperar-contrasena"
+              className="text-sm font-medium text-[#123f53] hover:underline"
+            >
+              ¿Olvidaste tu contraseña?
+            </Link>
           </div>
-
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-lg bg-slate-900 px-4 py-3 font-medium text-white disabled:opacity-60"
+            className="w-full cursor-pointer rounded-lg bg-slate-900 px-4 py-3 font-medium text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {loading ? "Creando cuenta..." : "Crear cuenta"}
           </button>
 
-          {message && (
-            <p className="text-sm text-slate-600">
-              {message}
-            </p>
-          )}
+          {message && <p className="text-sm text-slate-600">{message}</p>}
         </form>
 
         <p className="mt-6 text-center text-sm text-slate-600">

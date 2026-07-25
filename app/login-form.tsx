@@ -92,25 +92,39 @@ export default function LoginForm() {
               autoComplete="current-password"
               className="w-full rounded-lg border border-slate-300 px-4 py-3 text-slate-900 outline-none focus:border-slate-900"
             />
-          </div>
 
+            <div className="mt-3 flex flex-col gap-2 text-sm">
+              <Link
+                href="/recuperar-contrasena"
+                className="font-medium text-[#123f53] hover:underline"
+              >
+                ¿Olvidaste tu contraseña?
+              </Link>
+
+              <Link
+                href="/reenviar-confirmacion"
+                className="font-medium text-[#123f53] hover:underline"
+              >
+                ¿No recibiste el correo de confirmación?
+              </Link>
+            </div>
+          </div>
           <button
             type="submit"
             disabled={loading}
-            className="w-full rounded-lg bg-slate-900 px-4 py-3 font-medium text-white disabled:cursor-not-allowed disabled:opacity-60"
+            className="w-full cursor-pointer rounded-lg bg-slate-900 px-4 py-3 font-medium text-white transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {loading ? "Ingresando..." : "Iniciar sesión"}
           </button>
 
-          {message && (
-            <p className="text-sm text-red-600">
-              {message}
-            </p>
-          )}
+          {message && <p className="text-sm text-red-600">{message}</p>}
         </form>
         <p className="mt-6 text-center text-sm text-slate-600">
           ¿Aún no tienes cuenta?{" "}
-          <Link href="/registro" className="font-medium text-slate-900 underline">
+          <Link
+            href="/registro"
+            className="font-medium text-slate-900 underline"
+          >
             Crear cuenta
           </Link>
         </p>

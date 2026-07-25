@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import PortalShell from "@/app/components/portal-shell";
 import RoleSelector from "@/app/dashboard/role-selector";
+import DeleteUserButton from "./delete-user-button";
 import { createClient } from "@/lib/supabase/server";
 
 type AdminUsersPageProps = {
@@ -39,9 +40,7 @@ export default async function AdminUsersPage({
 
   const requestedPage = Number(params.page ?? "1");
   const currentPage =
-    Number.isInteger(requestedPage) && requestedPage > 0
-      ? requestedPage
-      : 1;
+    Number.isInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
 
   const from = (currentPage - 1) * PAGE_SIZE;
   const to = from + PAGE_SIZE - 1;
@@ -52,10 +51,7 @@ export default async function AdminUsersPage({
     error,
   } = await supabase
     .from("profiles")
-    .select(
-      "id, full_name, role, active, created_at",
-      { count: "exact" },
-    )
+    .select("id, full_name, role, active, created_at", { count: "exact" })
     .order("created_at", { ascending: false })
     .range(from, to);
 
@@ -79,9 +75,7 @@ export default async function AdminUsersPage({
       <section className="rounded-2xl bg-white p-5 shadow-sm sm:p-8">
         <div className="flex flex-col gap-4 border-b border-slate-200 pb-6 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <p className="text-sm font-medium text-slate-500">
-              Administración
-            </p>
+            <p className="text-sm font-medium text-slate-500">Administración</p>
 
             <h1 className="mt-2 text-3xl font-semibold text-slate-900">
               Usuarios
@@ -141,9 +135,11 @@ export default async function AdminUsersPage({
 
                 {item.id !== user.id && (
                   <div className="mt-4 border-t border-slate-200 pt-4">
-                    <RoleSelector
-                      profileId={item.id}
-                      currentRole={item.role}
+                    <RoleSelector profileId={item.id} currentRole={item.role} />
+
+                    <DeleteUserButton
+                      userId={item.id}
+                      userName={item.full_name || "este usuario"}
                     />
                   </div>
                 )}
@@ -151,9 +147,7 @@ export default async function AdminUsersPage({
             ))
           ) : (
             <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center md:col-span-2 xl:col-span-3">
-              <p className="text-slate-600">
-                No hay usuarios registrados.
-              </p>
+              <p className="text-slate-600">No hay usuarios registrados.</p>
             </div>
           )}
         </div>
