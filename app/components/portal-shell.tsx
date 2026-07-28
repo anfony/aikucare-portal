@@ -41,6 +41,10 @@ function getNavigation(role?: string | null) {
         href: "/dashboard",
         icon: "⌂",
       },
+      {
+        label: "Mi perfil profesional",
+        href: "/doctor/perfil",
+        icon: "○",},
     ];
   }
 
