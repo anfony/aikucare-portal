@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import ConfirmModal from "@/app/components/confirm-modal";
 
 type CancelRequestButtonProps = {
   requestId: string;
@@ -14,27 +15,23 @@ export default function CancelRequestButton({
   const router = useRouter();
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  const [showConfirmation, setShowConfirmation] = useState(false);
 
   async function cancelRequest() {
-    const confirmed = window.confirm(
-      "¿Seguro que deseas cancelar esta solicitud?",
-    );
-
-    if (!confirmed) return;
-
     setLoading(true);
     setErrorMessage("");
 
     const supabase = createClient();
 
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from("service_requests")
       .update({
         status: "cancelada",
         updated_at: new Date().toISOString(),
       })
       .eq("id", requestId)
-      .in("status", ["pendiente", "asignada"]);
+      .in("status", ["pendiente", "asignada", "aceptada"])
+      .select("id, status");
 
     if (error) {
       setErrorMessage(error.message);
@@ -42,6 +39,16 @@ export default function CancelRequestButton({
       return;
     }
 
+    if (!data || data.length === 0) {
+      setErrorMessage(
+        "No fue posible cancelar la solicitud. Puede que su estado haya cambiado o falten permisos.",
+      );
+      setLoading(false);
+      return;
+    }
+
+    setShowConfirmation(false);
+    setLoading(false);
     router.refresh();
   }
 
@@ -49,17 +56,24 @@ export default function CancelRequestButton({
     <div>
       <button
         type="button"
-        onClick={cancelRequest}
+        onClick={() => setShowConfirmation(true)}
         disabled={loading}
-        className="text-sm font-semibold text-red-600 transition hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-60"
+        className="cursor-pointer text-sm font-semibold text-red-600 transition hover:text-red-700 disabled:cursor-not-allowed disabled:opacity-60"
       >
-        {loading ? "Cancelando..." : "Cancelar solicitud"}
+        Cancelar solicitud
       </button>
-
+      <ConfirmModal
+        open={showConfirmation}
+        title="¿Cancelar esta solicitud?"
+        description="La solicitud dejará de estar activa y ya no podrá ser atendida por un doctor."
+        confirmText="Sí, cancelar"
+        variant="danger"
+        loading={loading}
+        onCancel={() => setShowConfirmation(false)}
+        onConfirm={cancelRequest}
+      />
       {errorMessage && (
-        <p className="mt-2 text-sm text-red-600">
-          {errorMessage}
-        </p>
+        <p className="mt-2 text-sm text-red-600">{errorMessage}</p>
       )}
     </div>
   );
