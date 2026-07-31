@@ -10,6 +10,7 @@ export default function LoginForm() {
   const supabase = createClient();
   const searchParams = useSearchParams();
   const confirmed = searchParams.get("confirmed");
+  const inactive = searchParams.get("inactive");
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -22,17 +23,37 @@ export default function LoginForm() {
     setLoading(true);
     setMessage("");
 
-    const { error } = await supabase.auth.signInWithPassword({
+    const { data: authData, error } = await supabase.auth.signInWithPassword({
       email,
       password,
     });
 
     if (error) {
+      setMessage("Correo o contraseña incorrectos.");
+      setLoading(false);
+      return;
+    }
+
+    const { data: profile, error: profileError } = await supabase
+      .from("profiles")
+      .select("active")
+      .eq("id", authData.user.id)
+      .single();
+
+    if (profileError) {
+      await supabase.auth.signOut();
+      setMessage("No fue posible verificar el estado de tu cuenta.");
+      setLoading(false);
+      return;
+    }
+
+    if (profile.active === false) {
+      await supabase.auth.signOut();
+
       setMessage(
-        error.message === "Invalid login credentials"
-          ? "El correo electrónico o la contraseña son incorrectos."
-          : error.message,
+        "Tu cuenta se encuentra desactivada. Comunícate con el administrador de AikuCare.",
       );
+
       setLoading(false);
       return;
     }
@@ -447,6 +468,12 @@ export default function LoginForm() {
             >
               ¿No recibiste el correo de confirmación?
             </Link>
+            {inactive === "true" && (
+              <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                Tu cuenta se encuentra desactivada. Comunícate con el
+                administrador de AikuCare.
+              </div>
+            )}
           </div>
 
           <div className="my-8 flex items-center gap-4">

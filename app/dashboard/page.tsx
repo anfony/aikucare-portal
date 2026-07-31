@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import AcceptRequestButton from "./accept-request-button";
 import CancelRequestButton from "./cancel-request-button";
 import CompleteRequestButton from "./complete-request-button";
+import PatientRequestDetailButton from "./patient-request-detail-button";
 
 export default async function DashboardPage() {
   const supabase = await createClient();
@@ -23,8 +24,13 @@ export default async function DashboardPage() {
     .eq("id", user.id)
     .single();
 
-  if (profileError) {
-    console.error("Error al obtener perfil:", profileError.message);
+  if (profileError || !profile) {
+    console.error("No fue posible validar el perfil:", profileError);
+    redirect("/");
+  }
+
+  if (profile.active === false) {
+    redirect("/?inactive=true");
   }
 
   let adminStats = {
@@ -43,6 +49,11 @@ export default async function DashboardPage() {
         requested_at: string;
       }[]
     | null = [];
+
+  if (!profile?.active) {
+    await supabase.auth.signOut();
+    redirect("/?inactive=true");
+  }
 
   if (profile?.role === "admin") {
     const [
@@ -92,6 +103,7 @@ export default async function DashboardPage() {
     reason: string;
     status: string;
     requested_at: string;
+    doctor_id: string | null;
   };
 
   type DoctorRequest = ServiceRequest & {
@@ -137,7 +149,7 @@ export default async function DashboardPage() {
 
       supabase
         .from("service_requests")
-        .select("id, service_type, reason, status, requested_at")
+        .select("id, service_type, reason, status, requested_at, doctor_id")
         .eq("patient_id", user.id)
         .order("requested_at", { ascending: false }),
     ]);
@@ -164,13 +176,15 @@ export default async function DashboardPage() {
     const [doctorRequestsResult, availableRequestsResult] = await Promise.all([
       supabase
         .from("service_requests")
-        .select("id, service_type, reason, status, requested_at, scheduled_at")
+        .select(
+          "id, service_type, reason, status, requested_at, scheduled_at, doctor_id",
+        )
         .eq("doctor_id", user.id)
         .order("requested_at", { ascending: false }),
 
       supabase
         .from("service_requests")
-        .select("id, service_type, reason, status, requested_at")
+        .select("id, service_type, reason, status, requested_at, doctor_id")
         .is("doctor_id", null)
         .eq("status", "pendiente")
         .order("requested_at", { ascending: false }),
@@ -192,6 +206,38 @@ export default async function DashboardPage() {
 
     doctorRequests = doctorRequestsResult.data ?? [];
     availableRequests = availableRequestsResult.data ?? [];
+  }
+
+  const assignedDoctorIds = [
+    ...new Set(
+      serviceRequests
+        .map((request) => request.doctor_id)
+        .filter((doctorId): doctorId is string => Boolean(doctorId)),
+    ),
+  ];
+
+  let doctorNameById = new Map<string, string>();
+
+  if (assignedDoctorIds.length > 0) {
+    const { data: assignedDoctorProfiles, error: assignedDoctorsError } =
+      await supabase
+        .from("profiles")
+        .select("id, full_name")
+        .in("id", assignedDoctorIds);
+
+    if (assignedDoctorsError) {
+      console.error(
+        "Error al consultar médicos asignados:",
+        assignedDoctorsError.message,
+      );
+    }
+
+    doctorNameById = new Map(
+      (assignedDoctorProfiles ?? []).map((doctor) => [
+        doctor.id,
+        doctor.full_name || "Médico sin nombre",
+      ]),
+    );
   }
 
   function formatServiceType(serviceType: string) {
@@ -217,7 +263,7 @@ export default async function DashboardPage() {
       pendiente: "bg-amber-100 text-amber-700",
       asignada: "bg-blue-100 text-blue-700",
       aceptada: "bg-emerald-100 text-emerald-700",
-      completada: "bg-green-100 text-green-700",
+      finalizada: "bg-green-100 text-green-700",
       cancelada: "bg-red-100 text-red-700",
     };
 
@@ -267,13 +313,16 @@ export default async function DashboardPage() {
       ["pendiente", "asignada", "aceptada"].includes(request.status),
     ) ?? [];
 
-  const completedRequests =
-    serviceRequests?.filter((request) =>
-      ["completada", "cancelada"].includes(request.status),
-    ) ?? [];
+  const completedRequests = serviceRequests.filter((request) =>
+    ["finalizada", "cancelada", "rechazada"].includes(request.status),
+  );
 
   return (
-    <PortalShell fullName={profile?.full_name} email={user.email} role={profile?.role}>
+    <PortalShell
+      fullName={profile?.full_name}
+      email={user.email}
+      role={profile?.role}
+    >
       <section className="rounded-2xl bg-white p-5 shadow-sm sm:p-8">
         <div className="flex flex-col gap-6 border-b border-slate-200 pb-6 md:flex-row md:items-center md:justify-between">
           <div>
@@ -355,18 +404,30 @@ export default async function DashboardPage() {
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between gap-4 sm:justify-end">
+                      <div className="flex flex-wrap items-center justify-between gap-3 sm:justify-end">
                         <span
                           className={`rounded-full px-3 py-1 text-xs font-semibold capitalize ${getStatusStyles(
                             request.status,
                           )}`}
                         >
-                          {request.status}
+                          {request.status.replace("_", " ")}
                         </span>
 
-                        <span className="text-xl text-slate-400 transition group-hover:translate-x-1 group-hover:text-slate-700">
-                          ›
-                        </span>
+                        <PatientRequestDetailButton
+                          request={{
+                            id: request.id,
+                            serviceType: formatServiceType(
+                              request.service_type,
+                            ),
+                            reason: request.reason,
+                            status: request.status,
+                            requestedAt: request.requested_at,
+                            address: patientAddress,
+                            doctorName: request.doctor_id
+                              ? (doctorNameById.get(request.doctor_id) ?? null)
+                              : null,
+                          }}
+                        />
                       </div>
                     </div>
                   ))
@@ -460,7 +521,7 @@ export default async function DashboardPage() {
               </div>
 
               <p className="mt-1 text-sm text-slate-600">
-                Consulta tus solicitudes completadas o canceladas.
+                Consulta tus solicitudes finalizadas o canceladas.
               </p>
 
               <div className="mt-4 space-y-3">
@@ -472,7 +533,7 @@ export default async function DashboardPage() {
                     >
                       <div className="flex min-w-0 items-start gap-4">
                         <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-lg text-[#123f53] shadow-sm">
-                          {request.status === "completada" ? "✓" : "×"}
+                          {request.status === "finalizada" ? "✓" : "×"}
                         </div>
 
                         <div className="min-w-0">
@@ -490,13 +551,31 @@ export default async function DashboardPage() {
                         </div>
                       </div>
 
-                      <span
-                        className={`w-fit rounded-full px-3 py-1 text-xs font-semibold capitalize ${getStatusStyles(
-                          request.status,
-                        )}`}
-                      >
-                        {request.status}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-3">
+                        <span
+                          className={`w-fit rounded-full px-3 py-1 text-xs font-semibold capitalize ${getStatusStyles(
+                            request.status,
+                          )}`}
+                        >
+                          {request.status.replace("_", " ")}
+                        </span>
+
+                        <PatientRequestDetailButton
+                          request={{
+                            id: request.id,
+                            serviceType: formatServiceType(
+                              request.service_type,
+                            ),
+                            reason: request.reason,
+                            status: request.status,
+                            requestedAt: request.requested_at,
+                            address: patientAddress,
+                            doctorName: request.doctor_id
+                              ? (doctorNameById.get(request.doctor_id) ?? null)
+                              : null,
+                          }}
+                        />
+                      </div>
                     </div>
                   ))
                 ) : (
@@ -634,13 +713,32 @@ export default async function DashboardPage() {
                           </div>
                         </div>
 
-                        <span
-                          className={`w-fit rounded-full px-3 py-1 text-xs font-semibold capitalize ${getStatusStyles(
-                            request.status,
-                          )}`}
-                        >
-                          {request.status}
-                        </span>
+                        <div className="flex flex-wrap items-center gap-3">
+                          <span
+                            className={`w-fit rounded-full px-3 py-1 text-xs font-semibold capitalize ${getStatusStyles(
+                              request.status,
+                            )}`}
+                          >
+                            {request.status.replace("_", " ")}
+                          </span>
+
+                          <PatientRequestDetailButton
+                            request={{
+                              id: request.id,
+                              serviceType: formatServiceType(
+                                request.service_type,
+                              ),
+                              reason: request.reason,
+                              status: request.status,
+                              requestedAt: request.requested_at,
+                              address: patientAddress,
+                              doctorName: request.doctor_id
+                                ? (doctorNameById.get(request.doctor_id) ??
+                                  null)
+                                : null,
+                            }}
+                          />
+                        </div>
                       </div>
 
                       {request.status === "aceptada" && (
@@ -746,13 +844,32 @@ export default async function DashboardPage() {
                             </div>
                           </div>
 
-                          <span
-                            className={`w-fit rounded-full px-3 py-1 text-xs font-semibold capitalize ${getStatusStyles(
-                              request.status,
-                            )}`}
-                          >
-                            {request.status}
-                          </span>
+                          <div className="flex flex-wrap items-center gap-3">
+                            <span
+                              className={`w-fit rounded-full px-3 py-1 text-xs font-semibold capitalize ${getStatusStyles(
+                                request.status,
+                              )}`}
+                            >
+                              {request.status.replace("_", " ")}
+                            </span>
+
+                            <PatientRequestDetailButton
+                              request={{
+                                id: request.id,
+                                serviceType: formatServiceType(
+                                  request.service_type,
+                                ),
+                                reason: request.reason,
+                                status: request.status,
+                                requestedAt: request.requested_at,
+                                address: patientAddress,
+                                doctorName: request.doctor_id
+                                  ? (doctorNameById.get(request.doctor_id) ??
+                                    null)
+                                  : null,
+                              }}
+                            />
+                          </div>
                         </div>
                       </article>
                     ))

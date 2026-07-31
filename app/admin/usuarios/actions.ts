@@ -4,50 +4,128 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-export async function deleteUserAction(userId: string) {
+async function validateAdmin() {
   const supabase = await createClient();
 
   const {
-    data: { user: currentUser },
+    data: { user },
   } = await supabase.auth.getUser();
 
-  if (!currentUser) {
+  if (!user) {
     return {
-      success: false,
-      message: "No tienes una sesión activa.",
+      user: null,
+      error: "No tienes una sesión activa.",
     };
   }
 
-  const { data: currentProfile, error: profileError } = await supabase
+  const { data: profile } = await supabase
     .from("profiles")
     .select("role")
-    .eq("id", currentUser.id)
+    .eq("id", user.id)
     .single();
 
-  if (profileError || currentProfile?.role !== "admin") {
+  if (profile?.role !== "admin") {
     return {
-      success: false,
-      message: "No tienes permisos para eliminar usuarios.",
+      user: null,
+      error: "No tienes permisos de administrador.",
     };
   }
 
-  if (currentUser.id === userId) {
+  return {
+    user,
+    error: null,
+  };
+}
+
+export async function getUserActiveRequestsAction(userId: string) {
+  const validation = await validateAdmin();
+
+  if (!validation.user) {
     return {
       success: false,
-      message: "No puedes eliminar tu propia cuenta administrativa.",
+      message: validation.error,
+      pending: 0,
+      accepted: 0,
+      total: 0,
     };
   }
 
   const adminClient = createAdminClient();
 
-  const { error } = await adminClient.auth.admin.deleteUser(userId);
+  const { data, error } = await adminClient
+    .from("service_requests")
+    .select("status")
+    .or(`patient_id.eq.${userId},doctor_id.eq.${userId}`)
+    .in("status", ["pendiente", "aceptada"]);
 
   if (error) {
-    console.error("Error al eliminar usuario:", error.message);
+    console.error("Error consultando solicitudes:", {
+      message: error.message,
+      details: error.details,
+      hint: error.hint,
+      code: error.code,
+    });
 
     return {
       success: false,
-      message: "No fue posible eliminar al usuario.",
+      message: `No fue posible consultar las solicitudes: ${
+        error.message || "Error desconocido"
+      }`,
+      pending: 0,
+      accepted: 0,
+      total: 0,
+    };
+  }
+
+  const pending = data.filter(
+    (request) => request.status === "pendiente",
+  ).length;
+
+  const accepted = data.filter(
+    (request) => request.status === "aceptada",
+  ).length;
+
+  return {
+    success: true,
+    message: "",
+    pending,
+    accepted,
+    total: pending + accepted,
+  };
+}
+
+export async function deactivateUserAction(userId: string) {
+  const validation = await validateAdmin();
+
+  if (!validation.user) {
+    return {
+      success: false,
+      message: validation.error,
+    };
+  }
+
+  if (validation.user.id === userId) {
+    return {
+      success: false,
+      message: "No puedes desactivar tu propia cuenta administrativa.",
+    };
+  }
+
+  const adminClient = createAdminClient();
+
+  const { error } = await adminClient
+    .from("profiles")
+    .update({
+      active: false,
+    })
+    .eq("id", userId);
+
+  if (error) {
+    console.error("Error desactivando usuario:", error);
+
+    return {
+      success: false,
+      message: "No fue posible desactivar al usuario.",
     };
   }
 
@@ -56,6 +134,49 @@ export async function deleteUserAction(userId: string) {
 
   return {
     success: true,
-    message: "Usuario eliminado correctamente.",
+    message: "Usuario desactivado correctamente.",
+  };
+}
+
+export async function activateUserAction(userId: string) {
+  const validation = await validateAdmin();
+
+  if (!validation.user) {
+    return {
+      success: false,
+      message: validation.error,
+    };
+  }
+
+  const adminClient = createAdminClient();
+
+  const { error } = await adminClient
+    .from("profiles")
+    .update({
+      active: true,
+    })
+    .eq("id", userId);
+
+  if (error) {
+    console.error("Error activando usuario:", {
+      message: error.message,
+      details: error.details,
+      hint: error.hint,
+      code: error.code,
+    });
+
+    return {
+      success: false,
+      message:
+        error.message || "No fue posible activar nuevamente al usuario.",
+    };
+  }
+
+  revalidatePath("/admin/usuarios");
+  revalidatePath("/dashboard");
+
+  return {
+    success: true,
+    message: "Usuario activado correctamente.",
   };
 }

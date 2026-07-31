@@ -2,7 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import PortalShell from "@/app/components/portal-shell";
 import RoleSelector from "@/app/dashboard/role-selector";
-import DeleteUserButton from "./delete-user-button";
+import DeactivateUserButton from "./deactivate-user-button";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 type AdminUsersPageProps = {
@@ -58,7 +59,26 @@ export default async function AdminUsersPage({
   if (error) {
     console.error("Error al consultar usuarios:", error.message);
   }
+  const adminClient = createAdminClient();
 
+  const {
+    data: { users: authUsers },
+    error: authUsersError,
+  } = await adminClient.auth.admin.listUsers({
+    page: 1,
+    perPage: 1000,
+  });
+
+  if (authUsersError) {
+    console.error("Error consultando usuarios de Auth:", authUsersError);
+  }
+
+  const emailByUserId = new Map(
+    (authUsers ?? []).map((authUser) => [
+      authUser.id,
+      authUser.email ?? "Correo no disponible",
+    ]),
+  );
   const totalUsers = count ?? 0;
   const totalPages = Math.max(1, Math.ceil(totalUsers / PAGE_SIZE));
 
@@ -106,45 +126,61 @@ export default async function AdminUsersPage({
 
         <div className="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {profiles?.length ? (
-            profiles.map((item) => (
-              <article
-                key={item.id}
-                className="rounded-2xl border border-slate-200 bg-slate-50 p-5"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="truncate font-semibold text-slate-900">
-                      {item.full_name || "Sin nombre"}
-                    </p>
+            profiles.map((item) => {
+              const userEmail =
+                emailByUserId.get(item.id) ?? "Correo no disponible";
 
-                    <p className="mt-1 text-sm capitalize text-slate-500">
-                      {item.role}
-                    </p>
+              return (
+                <article
+                  key={item.id}
+                  className="rounded-2xl border border-slate-200 bg-slate-50 p-5"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold text-slate-900">
+                        {item.full_name || "Sin nombre"}
+                      </p>
+
+                      <p className="mt-1 break-all text-sm text-slate-600">
+                        {userEmail}
+                      </p>
+
+                      <p className="mt-1 text-sm capitalize text-slate-500">
+                        {item.role}
+                      </p>
+                    </div>
+
+                    <span
+                      className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${
+                        item.active
+                          ? "bg-emerald-100 text-emerald-700"
+                          : "bg-red-100 text-red-700"
+                      }`}
+                    >
+                      {item.active ? "Activo" : "Inactivo"}
+                    </span>
                   </div>
 
-                  <span
-                    className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${
-                      item.active
-                        ? "bg-emerald-100 text-emerald-700"
-                        : "bg-red-100 text-red-700"
-                    }`}
-                  >
-                    {item.active ? "Activo" : "Inactivo"}
-                  </span>
-                </div>
+                  {item.id !== user.id && (
+                    <div className="mt-4 border-t border-slate-200 pt-4">
+                      <RoleSelector
+                        profileId={item.id}
+                        currentRole={item.role}
+                      />
 
-                {item.id !== user.id && (
-                  <div className="mt-4 border-t border-slate-200 pt-4">
-                    <RoleSelector profileId={item.id} currentRole={item.role} />
-
-                    <DeleteUserButton
-                      userId={item.id}
-                      userName={item.full_name || "este usuario"}
-                    />
-                  </div>
-                )}
-              </article>
-            ))
+                      <div className="mt-4">
+                        <DeactivateUserButton
+                          userId={item.id}
+                          userName={item.full_name || "este usuario"}
+                          userEmail={userEmail}
+                          active={item.active}
+                        />
+                      </div>
+                    </div>
+                  )}
+                </article>
+              );
+            })
           ) : (
             <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center md:col-span-2 xl:col-span-3">
               <p className="text-slate-600">No hay usuarios registrados.</p>
