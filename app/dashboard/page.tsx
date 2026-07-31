@@ -47,6 +47,7 @@ export default async function DashboardPage() {
         reason: string;
         status: string;
         requested_at: string;
+        doctor_id: string | null;
       }[]
     | null = [];
 
@@ -82,7 +83,7 @@ export default async function DashboardPage() {
 
       supabase
         .from("service_requests")
-        .select("id, service_type, reason, status, requested_at")
+        .select("id, service_type, reason, status, requested_at, doctor_id")
         .order("requested_at", { ascending: false })
         .limit(5),
     ]);
