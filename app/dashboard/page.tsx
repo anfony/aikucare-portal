@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import DoctorAssignment from "./doctor-assignment";
 import PortalShell from "../components/portal-shell";
 import { createClient } from "@/lib/supabase/server";
 import AcceptRequestButton from "./accept-request-button";
-import CancelRequestButton from "./cancel-request-button";
 import CompleteRequestButton from "./complete-request-button";
 import PatientRequestDetailButton from "./patient-request-detail-button";
 
@@ -45,9 +45,17 @@ export default async function DashboardPage() {
         id: string;
         service_type: string;
         reason: string;
+        symptoms: string | null;
         status: string;
         requested_at: string;
         doctor_id: string | null;
+        patient_name: string | null;
+        medical_record_number: string | null;
+        patient_age: number | null;
+        attention_address: string | null;
+        address_references: string | null;
+        latitude: number | null;
+        longitude: number | null;
       }[]
     | null = [];
 
@@ -69,7 +77,7 @@ export default async function DashboardPage() {
       supabase
         .from("profiles")
         .select("id", { count: "exact", head: true })
-        .eq("role", "cliente"),
+        .eq("role", "partner"),
 
       supabase
         .from("profiles")
@@ -83,7 +91,24 @@ export default async function DashboardPage() {
 
       supabase
         .from("service_requests")
-        .select("id, service_type, reason, status, requested_at, doctor_id")
+        .select(
+          `
+  id,
+  service_type,
+  reason,
+  symptoms,
+  status,
+  requested_at,
+  doctor_id,
+  patient_name,
+  medical_record_number,
+  patient_age,
+  attention_address,
+  address_references,
+  latitude,
+  longitude
+`,
+        )
         .order("requested_at", { ascending: false })
         .limit(5),
     ]);
@@ -100,77 +125,93 @@ export default async function DashboardPage() {
 
   type ServiceRequest = {
     id: string;
+    latitude: number | null;
+    longitude: number | null;
+    service_type: string;
+    reason: string;
+    symptoms: string | null;
+    status: string;
+    requested_at: string;
+    doctor_id: string | null;
+    medical_record_number: string | null;
+    patient_name: string | null;
+    patient_age: number | null;
+    attention_address: string | null;
+    address_references: string | null;
+  };
+
+  type DoctorRequest = {
+    id: string;
     service_type: string;
     reason: string;
     status: string;
     requested_at: string;
     doctor_id: string | null;
-  };
-
-  type DoctorRequest = ServiceRequest & {
     scheduled_at: string | null;
-  };
-
-  type PatientProfile = {
+    patient_name: string | null;
     medical_record_number: string | null;
-    birth_date: string | null;
-    postal_code: string | null;
-    state: string | null;
-    municipality: string | null;
-    neighborhood: string | null;
-    street: string | null;
-    exterior_number: string | null;
-    interior_number: string | null;
+    patient_age: number | null;
+    symptoms: string | null;
+    attention_address: string | null;
+    address_references: string | null;
+    latitude: number | null;
+    longitude: number | null;
   };
 
-  let patientProfile: PatientProfile | null = null;
+  type AvailableRequest = {
+    id: string;
+    service_type: string;
+    reason: string;
+    status: string;
+    requested_at: string;
+    doctor_id: string | null;
+    patient_name: string | null;
+    medical_record_number: string | null;
+    patient_age: number | null;
+    symptoms: string | null;
+    attention_address: string | null;
+    address_references: string | null;
+    latitude: number | null;
+    longitude: number | null;
+  };
+
   let serviceRequests: ServiceRequest[] = [];
   let doctorRequests: DoctorRequest[] = [];
-  let availableRequests: ServiceRequest[] = [];
+  let availableRequests: AvailableRequest[] = [];
 
-  if (profile?.role === "cliente") {
-    const [patientProfileResult, serviceRequestsResult] = await Promise.all([
-      supabase
-        .from("patient_profiles")
+  if (profile?.role === "partner") {
+    const { data: partnerRequests, error: partnerRequestsError } =
+      await supabase
+        .from("service_requests")
         .select(
           `
+        id,
+        service_type,
+        reason,
+        latitude,
+        longitude,
+        symptoms,
+        status,
+        requested_at,
+        doctor_id,
         medical_record_number,
-        birth_date,
-        postal_code,
-        state,
-        municipality,
-        neighborhood,
-        street,
-        exterior_number,
-        interior_number
+        patient_name,
+        patient_age,
+        attention_address,
+        address_references
       `,
         )
-        .eq("id", user.id)
-        .maybeSingle(),
+        .eq("partner_id", user.id)
+        .order("requested_at", { ascending: false });
 
-      supabase
-        .from("service_requests")
-        .select("id, service_type, reason, status, requested_at, doctor_id")
-        .eq("patient_id", user.id)
-        .order("requested_at", { ascending: false }),
-    ]);
-
-    if (patientProfileResult.error) {
+    if (partnerRequestsError) {
       console.error(
-        "Error al obtener el perfil del paciente:",
-        patientProfileResult.error.message,
+        "Error al obtener solicitudes del partner:",
+        partnerRequestsError.message,
       );
     }
 
-    if (serviceRequestsResult.error) {
-      console.error(
-        "Error al obtener solicitudes:",
-        serviceRequestsResult.error.message,
-      );
-    }
-
-    patientProfile = patientProfileResult.data;
-    serviceRequests = serviceRequestsResult.data ?? [];
+    serviceRequests = partnerRequests ?? [];
   }
 
   if (profile?.role === "doctor") {
@@ -178,14 +219,47 @@ export default async function DashboardPage() {
       supabase
         .from("service_requests")
         .select(
-          "id, service_type, reason, status, requested_at, scheduled_at, doctor_id",
+          `
+  id,
+  service_type,
+  reason,
+  symptoms,
+  status,
+  requested_at,
+  scheduled_at,
+  doctor_id,
+  patient_name,
+  medical_record_number,
+  patient_age,
+  attention_address,
+  address_references,
+  latitude,
+  longitude
+`,
         )
         .eq("doctor_id", user.id)
         .order("requested_at", { ascending: false }),
 
       supabase
         .from("service_requests")
-        .select("id, service_type, reason, status, requested_at, doctor_id")
+        .select(
+          `
+  id,
+  service_type,
+  reason,
+  symptoms,
+  status,
+  requested_at,
+  doctor_id,
+  patient_name,
+  medical_record_number,
+  patient_age,
+  attention_address,
+  address_references,
+  latitude,
+  longitude
+`,
+        )
         .is("doctor_id", null)
         .eq("status", "pendiente")
         .order("requested_at", { ascending: false }),
@@ -211,9 +285,10 @@ export default async function DashboardPage() {
 
   const assignedDoctorIds = [
     ...new Set(
-      serviceRequests
-        .map((request) => request.doctor_id)
-        .filter((doctorId): doctorId is string => Boolean(doctorId)),
+      [
+        ...serviceRequests.map((request) => request.doctor_id),
+        ...(recentRequests ?? []).map((request) => request.doctor_id),
+      ].filter((doctorId): doctorId is string => Boolean(doctorId)),
     ),
   ];
 
@@ -221,10 +296,9 @@ export default async function DashboardPage() {
 
   if (assignedDoctorIds.length > 0) {
     const { data: assignedDoctorProfiles, error: assignedDoctorsError } =
-      await supabase
-        .from("profiles")
-        .select("id, full_name")
-        .in("id", assignedDoctorIds);
+      await supabase.rpc("get_assigned_doctor_names", {
+        p_doctor_ids: assignedDoctorIds,
+      });
 
     if (assignedDoctorsError) {
       console.error(
@@ -234,10 +308,12 @@ export default async function DashboardPage() {
     }
 
     doctorNameById = new Map(
-      (assignedDoctorProfiles ?? []).map((doctor) => [
-        doctor.id,
-        doctor.full_name || "Médico sin nombre",
-      ]),
+      (assignedDoctorProfiles ?? []).map(
+        (doctor: { id: string; full_name: string | null }) => [
+          doctor.id,
+          doctor.full_name || "Médico sin nombre",
+        ],
+      ),
     );
   }
 
@@ -271,44 +347,6 @@ export default async function DashboardPage() {
     return styles[status] ?? "bg-slate-100 text-slate-700";
   }
 
-  function calculateAge(birthDate?: string | null) {
-    if (!birthDate) return null;
-
-    const birth = new Date(`${birthDate}T00:00:00`);
-    const today = new Date();
-
-    let age = today.getFullYear() - birth.getFullYear();
-
-    const hasNotHadBirthday =
-      today.getMonth() < birth.getMonth() ||
-      (today.getMonth() === birth.getMonth() &&
-        today.getDate() < birth.getDate());
-
-    if (hasNotHadBirthday) {
-      age--;
-    }
-
-    return age;
-  }
-
-  const patientAge = calculateAge(patientProfile?.birth_date);
-
-  const patientAddress = [
-    patientProfile?.street,
-    patientProfile?.exterior_number
-      ? `Ext. ${patientProfile.exterior_number}`
-      : null,
-    patientProfile?.interior_number
-      ? `Int. ${patientProfile.interior_number}`
-      : null,
-    patientProfile?.neighborhood,
-    patientProfile?.municipality,
-    patientProfile?.state,
-    patientProfile?.postal_code ? `C.P. ${patientProfile.postal_code}` : null,
-  ]
-    .filter(Boolean)
-    .join(", ");
-
   const activeRequests =
     serviceRequests?.filter((request) =>
       ["pendiente", "asignada", "aceptada"].includes(request.status),
@@ -317,6 +355,34 @@ export default async function DashboardPage() {
   const completedRequests = serviceRequests.filter((request) =>
     ["finalizada", "cancelada", "rechazada"].includes(request.status),
   );
+
+  const activeDoctorRequests = doctorRequests.filter((request) =>
+    ["asignada", "aceptada"].includes(request.status),
+  );
+
+  const doctorRequestHistory = doctorRequests.filter((request) =>
+    ["finalizada", "cancelada", "rechazada"].includes(request.status),
+  );
+
+  let adminDoctors: { id: string; full_name: string | null }[] = [];
+
+  if (profile?.role === "admin") {
+    const { data: doctorProfiles, error: doctorProfilesError } = await supabase
+      .from("profiles")
+      .select("id, full_name")
+      .eq("role", "doctor")
+      .eq("active", true)
+      .order("full_name");
+
+    if (doctorProfilesError) {
+      console.error(
+        "Error al consultar médicos activos:",
+        doctorProfilesError.message,
+      );
+    }
+
+    adminDoctors = doctorProfiles ?? [];
+  }
 
   return (
     <PortalShell
@@ -328,23 +394,34 @@ export default async function DashboardPage() {
         <div className="flex flex-col gap-6 border-b border-slate-200 pb-6 md:flex-row md:items-center md:justify-between">
           <div>
             <p className="text-sm font-medium text-slate-500">
-              Portal del paciente
+              {profile?.role === "admin"
+                ? "Portal administrativo"
+                : profile?.role === "doctor"
+                  ? "Portal médico"
+                  : profile?.role === "partner"
+                    ? "Portal del partner"
+                    : "Portal AikuCare"}
             </p>
 
             <h1 className="mt-2 text-3xl font-semibold text-slate-900">
-              ¡Hola, {profile?.full_name?.split(" ")[0] || "Paciente"}!
+              ¡Hola, {profile?.full_name?.split(" ")[0] || "Usuario"}!
             </h1>
 
             <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
-              Aquí puedes consultar tus solicitudes de atención y revisar su
-              estado.
+              {profile?.role === "admin"
+                ? "Consulta la actividad general y administra el portal."
+                : profile?.role === "doctor"
+                  ? "Consulta las solicitudes disponibles y tus atenciones asignadas."
+                  : profile?.role === "partner"
+                    ? "Registra nuevas solicitudes y consulta las atenciones gestionadas por tu organización."
+                    : "Bienvenido al portal de AikuCare."}
             </p>
 
             <p className="mt-3 text-sm font-medium text-slate-700">
               {user.email}
             </p>
           </div>
-          {profile?.role === "cliente" && (
+          {profile?.role === "partner" && (
             <Link
               href="/solicitudes/nueva"
               className="inline-flex w-fit self-start items-center justify-center rounded-xl bg-[#123f53] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0f3445] md:self-auto"
@@ -354,7 +431,7 @@ export default async function DashboardPage() {
             </Link>
           )}
         </div>
-        {profile?.role === "cliente" && (
+        {profile?.role === "partner" && (
           <div className="mt-8 grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
             <section>
               <div className="flex items-center gap-3">
@@ -385,23 +462,41 @@ export default async function DashboardPage() {
 
                         <div className="min-w-0">
                           <p className="font-semibold text-slate-900">
+                            {request.patient_name || "Paciente sin nombre"}
+                          </p>
+
+                          <p className="mt-1 text-sm font-medium text-[#315f6f]">
                             {formatServiceType(request.service_type)}
                           </p>
 
-                          <p className="mt-1 text-sm text-slate-500">
+                          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
+                            <span>
+                              Expediente:{" "}
+                              <strong className="font-semibold text-slate-700">
+                                {request.medical_record_number ||
+                                  "Sin expediente"}
+                              </strong>
+                            </span>
+
+                            <span>
+                              Edad:{" "}
+                              <strong className="font-semibold text-slate-700">
+                                {request.patient_age !== null
+                                  ? `${request.patient_age} años`
+                                  : "Sin registrar"}
+                              </strong>
+                            </span>
+                          </div>
+
+                          <p className="mt-2 text-xs text-slate-500">
                             {formatRequestDate(request.requested_at)}
                           </p>
 
-                          <p className="mt-2 line-clamp-2 text-sm text-slate-700">
-                            {request.reason}
+                          <p className="mt-3 line-clamp-2 text-sm leading-6 text-slate-700">
+                            {request.symptoms ||
+                              request.reason ||
+                              "Sin sintomatología registrada"}
                           </p>
-                          {["pendiente", "asignada"].includes(
-                            request.status,
-                          ) && (
-                            <div className="mt-3">
-                              <CancelRequestButton requestId={request.id} />
-                            </div>
-                          )}
                         </div>
                       </div>
 
@@ -420,10 +515,20 @@ export default async function DashboardPage() {
                             serviceType: formatServiceType(
                               request.service_type,
                             ),
-                            reason: request.reason,
+                            patientName: request.patient_name,
+                            medicalRecordNumber: request.medical_record_number,
+                            patientAge: request.patient_age,
+                            symptoms:
+                              request.symptoms ||
+                              request.reason ||
+                              "Sin sintomatología registrada",
                             status: request.status,
+                            latitude: request.latitude,
+                            longitude: request.longitude,
                             requestedAt: request.requested_at,
-                            address: patientAddress,
+                            address: request.attention_address || "",
+                            addressReferences:
+                              request.address_references || undefined,
                             doctorName: request.doctor_id
                               ? (doctorNameById.get(request.doctor_id) ?? null)
                               : null,
@@ -445,16 +550,16 @@ export default async function DashboardPage() {
             <aside className="h-fit rounded-2xl border border-slate-200 bg-slate-50 p-5">
               <div className="flex items-center gap-3">
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-xl shadow-sm">
-                  👤
+                  ◇
                 </div>
 
                 <div>
                   <h2 className="font-semibold text-slate-900">
-                    Resumen del paciente
+                    Resumen del partner
                   </h2>
 
                   <p className="text-xs text-slate-500">
-                    Información principal
+                    Información de la organización
                   </p>
                 </div>
               </div>
@@ -472,45 +577,42 @@ export default async function DashboardPage() {
 
                 <div>
                   <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-                    Expediente médico
+                    Correo
                   </p>
 
-                  <p className="mt-1 text-sm font-semibold text-slate-900">
-                    {patientProfile?.medical_record_number || "Sin expediente"}
+                  <p className="mt-1 break-all text-sm font-semibold text-slate-900">
+                    {user.email || "Sin correo registrado"}
                   </p>
                 </div>
 
-                <div>
-                  <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-                    Edad
-                  </p>
+                <div className="grid grid-cols-3 gap-3">
+                  <div className="rounded-xl border border-slate-200 bg-white p-3 text-center">
+                    <p className="text-xl font-bold text-[#123f53]">
+                      {serviceRequests.length}
+                    </p>
 
-                  <p className="mt-1 text-sm font-semibold text-slate-900">
-                    {patientAge !== null
-                      ? `${patientAge} años`
-                      : "Sin registrar"}
-                  </p>
-                </div>
+                    <p className="mt-1 text-xs text-slate-500">Total</p>
+                  </div>
 
-                <div>
-                  <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-                    Dirección
-                  </p>
+                  <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-center">
+                    <p className="text-xl font-bold text-amber-700">
+                      {activeRequests.length}
+                    </p>
 
-                  <p className="mt-1 text-sm leading-6 text-slate-700">
-                    {patientAddress || "Sin dirección registrada"}
-                  </p>
+                    <p className="mt-1 text-xs text-amber-700">Activas</p>
+                  </div>
+
+                  <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-center">
+                    <p className="text-xl font-bold text-emerald-700">
+                      {completedRequests.length}
+                    </p>
+
+                    <p className="mt-1 text-xs text-emerald-700">Historial</p>
+                  </div>
                 </div>
               </div>
-
-              <Link
-                href="/perfil"
-                className="mt-6 inline-flex text-sm font-semibold text-[#123f53] hover:underline"
-              >
-                Ver y editar mi perfil →
-              </Link>
             </aside>
-            <div className="mt-8">
+            <div className="mt-8 xl:col-span-2">
               <div className="flex items-center gap-3">
                 <h2 className="text-xl font-semibold text-slate-900">
                   Historial reciente
@@ -539,15 +641,40 @@ export default async function DashboardPage() {
 
                         <div className="min-w-0">
                           <p className="font-semibold text-slate-900">
+                            {request.patient_name || "Paciente sin nombre"}
+                          </p>
+
+                          <p className="mt-1 text-sm font-medium text-[#315f6f]">
                             {formatServiceType(request.service_type)}
                           </p>
 
-                          <p className="mt-1 text-sm text-slate-500">
+                          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
+                            <span>
+                              Expediente:{" "}
+                              <strong className="font-semibold text-slate-700">
+                                {request.medical_record_number ||
+                                  "Sin expediente"}
+                              </strong>
+                            </span>
+
+                            <span>
+                              Edad:{" "}
+                              <strong className="font-semibold text-slate-700">
+                                {request.patient_age !== null
+                                  ? `${request.patient_age} años`
+                                  : "Sin registrar"}
+                              </strong>
+                            </span>
+                          </div>
+
+                          <p className="mt-2 text-xs text-slate-500">
                             {formatRequestDate(request.requested_at)}
                           </p>
 
-                          <p className="mt-2 line-clamp-2 text-sm text-slate-700">
-                            {request.reason}
+                          <p className="mt-3 line-clamp-2 text-sm leading-6 text-slate-700">
+                            {request.symptoms ||
+                              request.reason ||
+                              "Sin sintomatología registrada"}
                           </p>
                         </div>
                       </div>
@@ -567,10 +694,20 @@ export default async function DashboardPage() {
                             serviceType: formatServiceType(
                               request.service_type,
                             ),
-                            reason: request.reason,
+                            latitude: request.latitude,
+                            longitude: request.longitude,
+                            patientName: request.patient_name,
+                            medicalRecordNumber: request.medical_record_number,
+                            patientAge: request.patient_age,
+                            symptoms:
+                              request.symptoms ||
+                              request.reason ||
+                              "Sin sintomatología registrada",
                             status: request.status,
                             requestedAt: request.requested_at,
-                            address: patientAddress,
+                            address: request.attention_address || "",
+                            addressReferences:
+                              request.address_references || undefined,
                             doctorName: request.doctor_id
                               ? (doctorNameById.get(request.doctor_id) ?? null)
                               : null,
@@ -592,131 +729,325 @@ export default async function DashboardPage() {
         )}
 
         {profile?.role === "doctor" && (
-          <div className="mt-8 grid gap-6 xl:grid-cols-2">
-            {/* Solicitudes disponibles */}
-            <section className="rounded-2xl border border-slate-200 bg-slate-50 p-5">
-              <div className="flex items-center justify-between gap-4">
-                <div>
-                  <h2 className="text-xl font-semibold text-slate-900">
-                    Solicitudes disponibles
-                  </h2>
+          <>
+            <div className="mt-8 grid gap-6 xl:grid-cols-2">
+              {/* Solicitudes disponibles */}
+              <section className="rounded-2xl border border-slate-200 bg-slate-50 p-5">
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <h2 className="text-xl font-semibold text-slate-900">
+                      Solicitudes disponibles
+                    </h2>
 
-                  <p className="mt-1 text-sm text-slate-600">
-                    Solicitudes pendientes que todavía no tienen médico
-                    asignado.
-                  </p>
+                    <p className="mt-1 text-sm text-slate-600">
+                      Solicitudes pendientes que todavía no tienen médico
+                      asignado.
+                    </p>
+                  </div>
+
+                  <span className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-slate-600 shadow-sm">
+                    {availableRequests?.length ?? 0}
+                  </span>
                 </div>
 
-                <span className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-slate-600 shadow-sm">
-                  {availableRequests?.length ?? 0}
-                </span>
-              </div>
+                <div className="mt-5 space-y-4">
+                  {availableRequests?.length ? (
+                    availableRequests.map((request) => (
+                      <article
+                        key={request.id}
+                        className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+                      >
+                        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                          <div className="flex min-w-0 gap-4">
+                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-xl text-[#123f53]">
+                              {request.service_type === "domicilio"
+                                ? "⌂"
+                                : request.service_type === "videollamada"
+                                  ? "◉"
+                                  : "☎"}
+                            </div>
 
-              <div className="mt-5 space-y-4">
-                {availableRequests?.length ? (
-                  availableRequests.map((request) => (
-                    <article
-                      key={request.id}
-                      className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
-                    >
-                      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                        <div className="flex min-w-0 gap-4">
-                          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-xl text-[#123f53]">
-                            {request.service_type === "domicilio"
-                              ? "⌂"
-                              : request.service_type === "videollamada"
-                                ? "◉"
-                                : "☎"}
+                            <div className="min-w-0">
+                              <p className="font-semibold text-slate-900">
+                                {request.patient_name || "Paciente sin nombre"}
+                              </p>
+
+                              <p className="mt-1 text-sm font-medium text-[#315f6f]">
+                                {formatServiceType(request.service_type)}
+                              </p>
+
+                              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
+                                <span>
+                                  Expediente:{" "}
+                                  <strong className="font-semibold text-slate-700">
+                                    {request.medical_record_number ||
+                                      "Sin expediente"}
+                                  </strong>
+                                </span>
+
+                                <span>
+                                  Edad:{" "}
+                                  <strong className="font-semibold text-slate-700">
+                                    {request.patient_age !== null
+                                      ? `${request.patient_age} años`
+                                      : "Sin registrar"}
+                                  </strong>
+                                </span>
+                              </div>
+
+                              <p className="mt-2 text-xs text-slate-500">
+                                {formatRequestDate(request.requested_at)}
+                              </p>
+
+                              <p className="mt-3 line-clamp-2 text-sm leading-6 text-slate-700">
+                                {request.symptoms ||
+                                  request.reason ||
+                                  "Sin sintomatología registrada"}
+                              </p>
+                            </div>
                           </div>
 
-                          <div className="min-w-0">
-                            <p className="font-semibold text-slate-900">
-                              {formatServiceType(request.service_type)}
-                            </p>
+                          <span className="w-fit rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-700">
+                            Pendiente
+                          </span>
+                        </div>
 
-                            <p className="mt-1 text-sm text-slate-500">
-                              {formatRequestDate(request.requested_at)}
-                            </p>
+                        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+                          <PatientRequestDetailButton
+                            request={{
+                              id: request.id,
+                              serviceType: formatServiceType(
+                                request.service_type,
+                              ),
+                              patientName: request.patient_name,
+                              medicalRecordNumber:
+                                request.medical_record_number,
+                              patientAge: request.patient_age,
+                              symptoms:
+                                request.symptoms ||
+                                request.reason ||
+                                "Sin sintomatología registrada",
+                              status: request.status,
+                              requestedAt: request.requested_at,
+                              address: request.attention_address || "",
+                              addressReferences:
+                                request.address_references || undefined,
+                              latitude: request.latitude,
+                              longitude: request.longitude,
+                              doctorName: null,
+                            }}
+                          />
 
-                            <p className="mt-3 line-clamp-3 text-sm leading-6 text-slate-700">
-                              {request.reason}
-                            </p>
+                          <AcceptRequestButton requestId={request.id} />
+                        </div>
+                      </article>
+                    ))
+                  ) : (
+                    <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">
+                      <p className="text-slate-600">
+                        No hay solicitudes disponibles.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </section>
+
+              {/* Solicitudes asignadas */}
+              <section className="rounded-2xl border border-slate-200 bg-slate-50 p-5">
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <h2 className="text-xl font-semibold text-slate-900">
+                      Mis solicitudes
+                    </h2>
+
+                    <p className="mt-1 text-sm text-slate-600">
+                      Atenciones que tienes asignadas actualmente.
+                    </p>
+                  </div>
+
+                  <span className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-slate-600 shadow-sm">
+                    {activeDoctorRequests.length}
+                  </span>
+                </div>
+
+                <div className="mt-5 space-y-4">
+                  {activeDoctorRequests.length ? (
+                    activeDoctorRequests.map((request) => (
+                      <article
+                        key={request.id}
+                        className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+                      >
+                        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                          <div className="flex min-w-0 gap-4">
+                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-xl text-emerald-700">
+                              {request.service_type === "domicilio"
+                                ? "⌂"
+                                : request.service_type === "videollamada"
+                                  ? "◉"
+                                  : "☎"}
+                            </div>
+
+                            <div className="min-w-0">
+                              <p className="font-semibold text-slate-900">
+                                {request.patient_name || "Paciente sin nombre"}
+                              </p>
+
+                              <p className="mt-1 text-sm font-medium text-[#315f6f]">
+                                {formatServiceType(request.service_type)}
+                              </p>
+
+                              <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
+                                <span>
+                                  Expediente:{" "}
+                                  <strong className="font-semibold text-slate-700">
+                                    {request.medical_record_number ||
+                                      "Sin expediente"}
+                                  </strong>
+                                </span>
+
+                                <span>
+                                  Edad:{" "}
+                                  <strong className="font-semibold text-slate-700">
+                                    {request.patient_age !== null
+                                      ? `${request.patient_age} años`
+                                      : "Sin registrar"}
+                                  </strong>
+                                </span>
+                              </div>
+
+                              <p className="mt-2 text-xs text-slate-500">
+                                {formatRequestDate(request.requested_at)}
+                              </p>
+
+                              <p className="mt-3 line-clamp-2 text-sm leading-6 text-slate-700">
+                                {request.symptoms ||
+                                  request.reason ||
+                                  "Sin sintomatología registrada"}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-3">
+                            <span
+                              className={`w-fit rounded-full px-3 py-1 text-xs font-semibold capitalize ${getStatusStyles(
+                                request.status,
+                              )}`}
+                            >
+                              {request.status.replace("_", " ")}
+                            </span>
+
+                            <PatientRequestDetailButton
+                              request={{
+                                id: request.id,
+                                serviceType: formatServiceType(
+                                  request.service_type,
+                                ),
+                                patientName: request.patient_name,
+                                medicalRecordNumber:
+                                  request.medical_record_number,
+                                patientAge: request.patient_age,
+                                symptoms:
+                                  request.symptoms ||
+                                  request.reason ||
+                                  "Sin sintomatología registrada",
+                                status: request.status,
+                                requestedAt: request.requested_at,
+                                address: request.attention_address || "",
+                                addressReferences:
+                                  request.address_references || undefined,
+                                latitude: request.latitude,
+                                longitude: request.longitude,
+                                doctorName:
+                                  profile.full_name || "Médico asignado",
+                              }}
+                            />
                           </div>
                         </div>
 
-                        <span className="w-fit rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-700">
-                          Pendiente
-                        </span>
-                      </div>
-
-                      <div className="mt-4 border-t border-slate-100 pt-4">
-                        <AcceptRequestButton requestId={request.id} />
-                      </div>
-                    </article>
-                  ))
-                ) : (
-                  <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">
-                    <p className="text-slate-600">
-                      No hay solicitudes disponibles.
-                    </p>
-                  </div>
-                )}
-              </div>
-            </section>
-
-            {/* Solicitudes asignadas */}
-            <section className="rounded-2xl border border-slate-200 bg-slate-50 p-5">
+                        {["asignada", "aceptada"].includes(request.status) && (
+                          <div className="mt-4 border-t border-slate-100 pt-4">
+                            <CompleteRequestButton requestId={request.id} />
+                          </div>
+                        )}
+                      </article>
+                    ))
+                  ) : (
+                    <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">
+                      <p className="text-slate-600">
+                        No tienes solicitudes asignadas.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </section>
+            </div>
+            <section className="mt-6 rounded-2xl border border-slate-200 bg-slate-50 p-5">
               <div className="flex items-center justify-between gap-4">
                 <div>
                   <h2 className="text-xl font-semibold text-slate-900">
-                    Mis solicitudes
+                    Historial médico
                   </h2>
 
                   <p className="mt-1 text-sm text-slate-600">
-                    Atenciones que tienes asignadas actualmente.
+                    Atenciones finalizadas, canceladas o rechazadas.
                   </p>
                 </div>
 
                 <span className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-slate-600 shadow-sm">
-                  {doctorRequests?.length ?? 0}
+                  {doctorRequestHistory.length}
                 </span>
               </div>
 
               <div className="mt-5 space-y-4">
-                {doctorRequests?.length ? (
-                  doctorRequests.map((request) => (
+                {doctorRequestHistory.length ? (
+                  doctorRequestHistory.map((request) => (
                     <article
                       key={request.id}
                       className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
                     >
                       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                        <div className="flex min-w-0 gap-4">
-                          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-xl text-emerald-700">
-                            {request.service_type === "domicilio"
-                              ? "⌂"
-                              : request.service_type === "videollamada"
-                                ? "◉"
-                                : "☎"}
+                        <div className="min-w-0">
+                          <p className="font-semibold text-slate-900">
+                            {request.patient_name || "Paciente sin nombre"}
+                          </p>
+
+                          <p className="mt-1 text-sm font-medium text-[#315f6f]">
+                            {formatServiceType(request.service_type)}
+                          </p>
+
+                          <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
+                            <span>
+                              Expediente:{" "}
+                              <strong className="font-semibold text-slate-700">
+                                {request.medical_record_number ||
+                                  "Sin expediente"}
+                              </strong>
+                            </span>
+
+                            <span>
+                              Edad:{" "}
+                              <strong className="font-semibold text-slate-700">
+                                {request.patient_age !== null
+                                  ? `${request.patient_age} años`
+                                  : "Sin registrar"}
+                              </strong>
+                            </span>
                           </div>
 
-                          <div className="min-w-0">
-                            <p className="font-semibold text-slate-900">
-                              {formatServiceType(request.service_type)}
-                            </p>
+                          <p className="mt-2 text-xs text-slate-500">
+                            {formatRequestDate(request.requested_at)}
+                          </p>
 
-                            <p className="mt-1 text-sm text-slate-500">
-                              {formatRequestDate(request.requested_at)}
-                            </p>
-
-                            <p className="mt-3 line-clamp-3 text-sm leading-6 text-slate-700">
-                              {request.reason}
-                            </p>
-                          </div>
+                          <p className="mt-3 line-clamp-2 text-sm leading-6 text-slate-700">
+                            {request.symptoms ||
+                              request.reason ||
+                              "Sin sintomatología registrada"}
+                          </p>
                         </div>
 
                         <div className="flex flex-wrap items-center gap-3">
                           <span
-                            className={`w-fit rounded-full px-3 py-1 text-xs font-semibold capitalize ${getStatusStyles(
+                            className={`rounded-full px-3 py-1 text-xs font-semibold capitalize ${getStatusStyles(
                               request.status,
                             )}`}
                           >
@@ -729,36 +1060,39 @@ export default async function DashboardPage() {
                               serviceType: formatServiceType(
                                 request.service_type,
                               ),
-                              reason: request.reason,
+                              patientName: request.patient_name,
+                              medicalRecordNumber:
+                                request.medical_record_number,
+                              patientAge: request.patient_age,
+                              symptoms:
+                                request.symptoms ||
+                                request.reason ||
+                                "Sin sintomatología registrada",
                               status: request.status,
                               requestedAt: request.requested_at,
-                              address: patientAddress,
-                              doctorName: request.doctor_id
-                                ? (doctorNameById.get(request.doctor_id) ??
-                                  null)
-                                : null,
+                              address: request.attention_address || "",
+                              addressReferences:
+                                request.address_references || undefined,
+                              latitude: request.latitude,
+                              longitude: request.longitude,
+                              doctorName:
+                                profile.full_name || "Médico asignado",
                             }}
                           />
                         </div>
                       </div>
-
-                      {request.status === "aceptada" && (
-                        <div className="mt-4 border-t border-slate-100 pt-4">
-                          <CompleteRequestButton requestId={request.id} />
-                        </div>
-                      )}
                     </article>
                   ))
                 ) : (
                   <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center">
                     <p className="text-slate-600">
-                      No tienes solicitudes asignadas.
+                      Aún no tienes atenciones en el historial.
                     </p>
                   </div>
                 )}
               </div>
             </section>
-          </div>
+          </>
         )}
 
         {profile?.role === "admin" && (
@@ -775,7 +1109,7 @@ export default async function DashboardPage() {
               </div>
 
               <div className="rounded-2xl border border-slate-200 bg-slate-50 p-5">
-                <p className="text-sm font-medium text-slate-500">Pacientes</p>
+                <p className="text-sm font-medium text-slate-500">Partners</p>
 
                 <p className="mt-2 text-3xl font-semibold text-slate-900">
                   {adminStats.totalPatients}
@@ -839,7 +1173,7 @@ export default async function DashboardPage() {
                                 {formatRequestDate(request.requested_at)}
                               </p>
 
-                              <p className="mt-3 line-clamp-3 text-sm leading-6 text-slate-700">
+                              <p className="mt-2 line-clamp-2 text-sm text-slate-700">
                                 {request.reason}
                               </p>
                             </div>
@@ -860,16 +1194,34 @@ export default async function DashboardPage() {
                                 serviceType: formatServiceType(
                                   request.service_type,
                                 ),
-                                reason: request.reason,
+                                patientName: request.patient_name,
+                                medicalRecordNumber:
+                                  request.medical_record_number,
+                                patientAge: request.patient_age,
+                                symptoms:
+                                  request.symptoms ||
+                                  request.reason ||
+                                  "Sin sintomatología registrada",
                                 status: request.status,
                                 requestedAt: request.requested_at,
-                                address: patientAddress,
+                                address: request.attention_address || "",
+                                addressReferences:
+                                  request.address_references || undefined,
+                                latitude: request.latitude,
+                                longitude: request.longitude,
                                 doctorName: request.doctor_id
                                   ? (doctorNameById.get(request.doctor_id) ??
                                     null)
                                   : null,
                               }}
                             />
+                            {request.status === "pendiente" &&
+                              !request.doctor_id && (
+                                <DoctorAssignment
+                                  requestId={request.id}
+                                  doctors={adminDoctors}
+                                />
+                              )}
                           </div>
                         </div>
                       </article>

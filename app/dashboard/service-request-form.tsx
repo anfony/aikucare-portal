@@ -3,11 +3,7 @@
 import { FormEvent, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 
-type ServiceType =
-  | "videollamada"
-  | "llamada"
-  | "domicilio"
-  | "consultorio";
+type ServiceType = "videollamada" | "llamada" | "domicilio" | "consultorio";
 
 type PatientAddress = {
   postalCode?: string | null;
@@ -40,28 +36,54 @@ export default function ServiceRequestForm({
     patientAddress?.neighborhood,
     patientAddress?.municipality,
     patientAddress?.state,
-    patientAddress?.postalCode
-      ? `C.P. ${patientAddress.postalCode}`
-      : null,
+    patientAddress?.postalCode ? `C.P. ${patientAddress.postalCode}` : null,
   ]
     .filter(Boolean)
     .join(", ");
 
   const [attentionAddress, setAttentionAddress] = useState(
-    formattedPatientAddress
+    formattedPatientAddress,
   );
 
   const [addressReferences, setAddressReferences] = useState(
-    patientAddress?.references ?? ""
+    patientAddress?.references ?? "",
   );
-  const [serviceType, setServiceType] =
-    useState<ServiceType>("videollamada");
-  const [reason, setReason] = useState("");
+  const [serviceType, setServiceType] = useState<ServiceType>("videollamada");
   const [symptoms, setSymptoms] = useState("");
   const [latitude, setLatitude] = useState("");
   const [longitude, setLongitude] = useState("");
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
+  const [medicalRecordNumber, setMedicalRecordNumber] = useState("");
+  const [patientName, setPatientName] = useState("");
+  const [patientAge, setPatientAge] = useState("");
+
+  function handleUseCurrentLocation() {
+    if (!navigator.geolocation) {
+      setMessage("Tu navegador no permite obtener la ubicación.");
+      return;
+    }
+
+    setMessage("Obteniendo ubicación...");
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        setLatitude(position.coords.latitude.toString());
+        setLongitude(position.coords.longitude.toString());
+        setMessage("Ubicación obtenida correctamente.");
+      },
+      () => {
+        setMessage(
+          "No fue posible obtener la ubicación. Revisa los permisos del navegador.",
+        );
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 10000,
+        maximumAge: 0,
+      },
+    );
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -71,14 +93,18 @@ export default function ServiceRequestForm({
     const supabase = createClient();
 
     const { error } = await supabase.from("service_requests").insert({
-      patient_id: userId,
+      partner_id: userId,
+      patient_id: null,
       service_type: serviceType,
-      reason,
-      symptoms,
+      reason: symptoms.trim(),
+      symptoms: symptoms.trim(),
       attention_address: attentionAddress || null,
       address_references: addressReferences || null,
       latitude: latitude ? Number(latitude) : null,
       longitude: longitude ? Number(longitude) : null,
+      medical_record_number: medicalRecordNumber.trim(),
+      patient_name: patientName.trim(),
+      patient_age: Number(patientAge),
     });
 
     if (error) {
@@ -87,7 +113,6 @@ export default function ServiceRequestForm({
       return;
     }
 
-    setReason("");
     setSymptoms("");
     setAttentionAddress("");
     setAddressReferences("");
@@ -95,6 +120,9 @@ export default function ServiceRequestForm({
     setLongitude("");
     setMessage("Solicitud creada correctamente");
     setLoading(false);
+    setMedicalRecordNumber("");
+    setPatientName("");
+    setPatientAge("");
   }
 
   return (
@@ -124,21 +152,61 @@ export default function ServiceRequestForm({
           <option value="consultorio">Consulta en consultorio</option>
         </select>
       </div>
+      <div>
+        <label
+          htmlFor="medicalRecordNumber"
+          className="mb-2 block text-sm font-medium text-slate-700"
+        >
+          Expediente
+        </label>
+
+        <input
+          id="medicalRecordNumber"
+          type="text"
+          value={medicalRecordNumber}
+          onChange={(event) => setMedicalRecordNumber(event.target.value)}
+          required
+          placeholder="Ej. EXP-2026-A123"
+          className="w-full rounded-lg border border-slate-300 px-4 py-3 text-slate-900"
+        />
+      </div>
 
       <div>
         <label
-          htmlFor="reason"
+          htmlFor="patientName"
           className="mb-2 block text-sm font-medium text-slate-700"
         >
-          Motivo de la solicitud
+          Nombre del paciente
         </label>
 
-        <textarea
-          id="reason"
-          value={reason}
-          onChange={(event) => setReason(event.target.value)}
+        <input
+          id="patientName"
+          type="text"
+          value={patientName}
+          onChange={(event) => setPatientName(event.target.value)}
           required
-          rows={4}
+          placeholder="Nombre completo"
+          className="w-full rounded-lg border border-slate-300 px-4 py-3 text-slate-900"
+        />
+      </div>
+
+      <div>
+        <label
+          htmlFor="patientAge"
+          className="mb-2 block text-sm font-medium text-slate-700"
+        >
+          Edad
+        </label>
+
+        <input
+          id="patientAge"
+          type="number"
+          min={0}
+          max={120}
+          value={patientAge}
+          onChange={(event) => setPatientAge(event.target.value)}
+          required
+          placeholder="Ej. 35"
           className="w-full rounded-lg border border-slate-300 px-4 py-3 text-slate-900"
         />
       </div>
@@ -193,45 +261,88 @@ export default function ServiceRequestForm({
           className="w-full rounded-lg border border-slate-300 px-4 py-3 text-slate-900"
         />
       </div>
+      <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <p className="text-sm font-semibold text-slate-900">
+              Ubicación de la atención
+            </p>
 
-{/*      <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <label
-            htmlFor="latitude"
-            className="mb-2 block text-sm font-medium text-slate-700"
+            <p className="mt-1 text-xs text-slate-500">
+              Usa la ubicación actual o captura las coordenadas manualmente.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={handleUseCurrentLocation}
+            className="rounded-lg border border-[#123f53] px-4 py-2 text-sm font-semibold text-[#123f53] hover:bg-[#eef6f8]"
           >
-            Latitud
-          </label>
-
-          <input
-            id="latitude"
-            type="number"
-            step="any"
-            value={latitude}
-            onChange={(event) => setLatitude(event.target.value)}
-            className="w-full rounded-lg border border-slate-300 px-4 py-3 text-slate-900"
-          />
+            Usar mi ubicación
+          </button>
         </div>
 
-        <div>
-          <label
-            htmlFor="longitude"
-            className="mb-2 block text-sm font-medium text-slate-700"
-          >
-            Longitud
-          </label>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <div>
+            <label
+              htmlFor="latitude"
+              className="mb-2 block text-sm font-medium text-slate-700"
+            >
+              Latitud
+            </label>
 
-          <input
-            id="longitude"
-            type="number"
-            step="any"
-            value={longitude}
-            onChange={(event) => setLongitude(event.target.value)}
-            className="w-full rounded-lg border border-slate-300 px-4 py-3 text-slate-900"
+            <input
+              id="latitude"
+              type="number"
+              step="any"
+              min={-90}
+              max={90}
+              value={latitude}
+              onChange={(event) => setLatitude(event.target.value)}
+              placeholder="Ej. 19.177536"
+              className="w-full rounded-lg border border-slate-300 px-4 py-3 text-slate-900"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="longitude"
+              className="mb-2 block text-sm font-medium text-slate-700"
+            >
+              Longitud
+            </label>
+
+            <input
+              id="longitude"
+              type="number"
+              step="any"
+              min={-180}
+              max={180}
+              value={longitude}
+              onChange={(event) => setLongitude(event.target.value)}
+              placeholder="Ej. -99.000015"
+              className="w-full rounded-lg border border-slate-300 px-4 py-3 text-slate-900"
+            />
+          </div>
+        </div>
+
+        {latitude && longitude && (
+          <p className="mt-3 text-xs text-slate-600">
+            Coordenadas: {latitude}, {longitude}
+          </p>
+        )}
+      </div>
+      {latitude && longitude && (
+        <div className="mt-4 overflow-hidden rounded-xl border border-slate-200">
+          <iframe
+            title="Ubicación de la atención"
+            src={`https://www.google.com/maps?q=${latitude},${longitude}&z=16&output=embed`}
+            className="h-72 w-full"
+            loading="lazy"
+            referrerPolicy="no-referrer-when-downgrade"
           />
         </div>
-      </div> */}
-
+      )}
       <button
         type="submit"
         disabled={loading}
@@ -240,11 +351,7 @@ export default function ServiceRequestForm({
         {loading ? "Enviando..." : "Crear solicitud"}
       </button>
 
-      {message && (
-        <p className="text-sm text-slate-600">
-          {message}
-        </p>
-      )}
+      {message && <p className="text-sm text-slate-600">{message}</p>}
     </form>
   );
 }

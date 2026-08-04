@@ -10,6 +10,8 @@ type AdminRequestsPageProps = {
   searchParams: Promise<{
     page?: string;
     status?: string;
+    partner?: string;
+    doctor?: string;
   }>;
 };
 
@@ -84,7 +86,8 @@ export default async function AdminRequestsPage({
   }
 
   const params = await searchParams;
-
+  const currentPartner = params.partner ?? "todos";
+  const currentDoctor = params.doctor ?? "todos";
   const requestedPage = Number(params.page ?? "1");
 
   const currentPage =
@@ -126,6 +129,7 @@ export default async function AdminRequestsPage({
         status,
         requested_at,
         patient_id,
+        partner_id,
         doctor_id
       `,
       { count: "exact" },
@@ -134,6 +138,14 @@ export default async function AdminRequestsPage({
 
   if (currentStatus !== "todos") {
     requestsQuery = requestsQuery.eq("status", currentStatus);
+  }
+
+  if (currentPartner !== "todos") {
+    requestsQuery = requestsQuery.eq("partner_id", currentPartner);
+  }
+
+  if (currentDoctor !== "todos") {
+    requestsQuery = requestsQuery.eq("doctor_id", currentDoctor);
   }
 
   const {
@@ -215,11 +227,24 @@ export default async function AdminRequestsPage({
     console.error("Error al consultar médicos:", doctorsError.message);
   }
 
+  const { data: partnerProfiles, error: partnersError } = await supabase
+    .from("profiles")
+    .select("id, full_name")
+    .eq("role", "partner")
+    .eq("active", true)
+    .order("full_name");
+
+  if (partnersError) {
+    console.error("Error al consultar partners:", partnersError.message);
+  }
+
   const doctors =
     doctorProfiles?.map((doctor) => ({
       id: doctor.id,
       full_name: doctor.full_name,
     })) ?? [];
+
+  const partners = partnerProfiles ?? [];
 
   const totalRequests = count ?? 0;
   const totalPages = Math.max(1, Math.ceil(totalRequests / PAGE_SIZE));
@@ -229,7 +254,14 @@ export default async function AdminRequestsPage({
   }
 
   function buildPageUrl(page: number) {
-    return `/admin/solicitudes?page=${page}&status=${currentStatus}`;
+    const searchParams = new URLSearchParams({
+      page: String(page),
+      status: currentStatus,
+      partner: currentPartner,
+      doctor: currentDoctor,
+    });
+
+    return `/admin/solicitudes?${searchParams.toString()}`;
   }
 
   return (
@@ -261,20 +293,23 @@ export default async function AdminRequestsPage({
         </div>
 
         <div className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <form action="/admin/solicitudes" className="w-full sm:max-w-xs">
-            <label
-              htmlFor="status"
-              className="text-sm font-medium text-slate-700"
-            >
-              Filtrar por estado
-            </label>
+          <form
+            action="/admin/solicitudes"
+            className="grid w-full gap-4 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_auto]"
+          >
+            <div>
+              <label
+                htmlFor="status"
+                className="text-sm font-medium text-slate-700"
+              >
+                Estado
+              </label>
 
-            <div className="mt-2 flex gap-2">
               <select
                 id="status"
                 name="status"
                 defaultValue={currentStatus}
-                className="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-[#123f53]"
+                className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-[#123f53]"
               >
                 <option value="todos">Todos</option>
                 <option value="pendiente">Pendientes</option>
@@ -283,14 +318,62 @@ export default async function AdminRequestsPage({
                 <option value="finalizada">Finalizadas</option>
                 <option value="cancelada">Canceladas</option>
               </select>
-
-              <button
-                type="submit"
-                className="rounded-xl bg-[#123f53] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0f3445]"
-              >
-                Filtrar
-              </button>
             </div>
+
+            <div>
+              <label
+                htmlFor="partner"
+                className="text-sm font-medium text-slate-700"
+              >
+                Partner
+              </label>
+
+              <select
+                id="partner"
+                name="partner"
+                defaultValue={currentPartner}
+                className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-[#123f53]"
+              >
+                <option value="todos">Todos los partners</option>
+
+                {partners.map((partner) => (
+                  <option key={partner.id} value={partner.id}>
+                    {partner.full_name || "Partner sin nombre"}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="doctor"
+                className="text-sm font-medium text-slate-700"
+              >
+                Médico
+              </label>
+
+              <select
+                id="doctor"
+                name="doctor"
+                defaultValue={currentDoctor}
+                className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-[#123f53]"
+              >
+                <option value="todos">Todos los médicos</option>
+
+                {doctors.map((doctor) => (
+                  <option key={doctor.id} value={doctor.id}>
+                    {doctor.full_name || "Médico sin nombre"}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <button
+              type="submit"
+              className="self-end rounded-xl bg-[#123f53] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0f3445]"
+            >
+              Filtrar
+            </button>
           </form>
 
           <div className="text-sm text-slate-500">

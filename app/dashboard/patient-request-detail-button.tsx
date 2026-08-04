@@ -6,11 +6,17 @@ type PatientRequestDetailButtonProps = {
   request: {
     id: string;
     serviceType: string;
-    reason: string;
+    symptoms: string;
     status: string;
     requestedAt: string;
     address?: string;
+    addressReferences?: string;
     doctorName?: string | null;
+    patientName?: string | null;
+    medicalRecordNumber?: string | null;
+    patientAge?: number | null;
+    latitude?: number | null;
+    longitude?: number | null;
   };
 };
 
@@ -95,6 +101,46 @@ export default function PatientRequestDetailButton({
             </header>
 
             <div className="space-y-5 px-5 py-6 sm:px-7">
+              <section className="rounded-2xl border border-[#dcebed] bg-white p-5">
+                <h3 className="font-bold text-[#123f53]">
+                  Información del paciente
+                </h3>
+
+                <div className="mt-4 grid gap-4 sm:grid-cols-3">
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      Nombre
+                    </p>
+
+                    <p className="mt-1 text-sm font-medium text-slate-900">
+                      {request.patientName || "Sin nombre registrado"}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      Expediente
+                    </p>
+
+                    <p className="mt-1 text-sm font-medium text-slate-900">
+                      {request.medicalRecordNumber || "Sin expediente"}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      Edad
+                    </p>
+
+                    <p className="mt-1 text-sm font-medium text-slate-900">
+                      {request.patientAge !== null &&
+                      request.patientAge !== undefined
+                        ? `${request.patientAge} años`
+                        : "Sin registrar"}
+                    </p>
+                  </div>
+                </div>
+              </section>
               <section className="rounded-2xl border border-slate-200 bg-slate-50 p-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <h3 className="font-bold text-[#123f53]">
@@ -136,7 +182,7 @@ export default function PatientRequestDetailButton({
                     </p>
 
                     <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-700">
-                      {request.reason}
+                      {request.symptoms || "Sin sintomatología registrada"}
                     </p>
                   </div>
                 </div>
@@ -150,6 +196,43 @@ export default function PatientRequestDetailButton({
                 <p className="mt-3 text-sm leading-6 text-slate-700">
                   {request.address || "Sin dirección registrada"}
                 </p>
+                {request.addressReferences && (
+                  <div className="mt-4 border-t border-slate-100 pt-4">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      Referencias
+                    </p>
+
+                    <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-700">
+                      {request.addressReferences}
+                    </p>
+                  </div>
+                )}
+                {request.latitude && request.longitude && (
+                  <div className="mt-4">
+                    <p className="mb-2 text-sm font-semibold text-slate-900">
+                      Ubicación de la atención
+                    </p>
+
+                    <div className="overflow-hidden rounded-xl border border-slate-200">
+                      <iframe
+                        title="Ubicación de la atención"
+                        src={`https://www.google.com/maps?q=${request.latitude},${request.longitude}&z=16&output=embed`}
+                        className="h-64 w-full"
+                        loading="lazy"
+                        referrerPolicy="no-referrer-when-downgrade"
+                      />
+                    </div>
+
+                    <a
+                      href={`https://www.google.com/maps?q=${request.latitude},${request.longitude}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="mt-3 inline-flex text-sm font-semibold text-[#123f53] hover:underline"
+                    >
+                      Abrir ubicación en Google Maps
+                    </a>
+                  </div>
+                )}
               </section>
             </div>
 

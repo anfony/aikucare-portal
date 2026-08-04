@@ -44,7 +44,23 @@ function getNavigation(role?: string | null) {
       {
         label: "Mi perfil profesional",
         href: "/doctor/perfil",
-        icon: "○",},
+        icon: "○",
+      },
+    ];
+  }
+
+  if (role === "partner") {
+    return [
+      {
+        label: "Inicio",
+        href: "/dashboard",
+        icon: "⌂",
+      },
+      {
+        label: "Nueva solicitud",
+        href: "/solicitudes/nueva",
+        icon: "+",
+      },
     ];
   }
 
@@ -53,16 +69,6 @@ function getNavigation(role?: string | null) {
       label: "Inicio",
       href: "/dashboard",
       icon: "⌂",
-    },
-    {
-      label: "Mi perfil",
-      href: "/perfil",
-      icon: "○",
-    },
-    {
-      label: "Solicitar atención",
-      href: "/solicitudes/nueva",
-      icon: "+",
     },
   ];
 }
@@ -124,7 +130,13 @@ export default function PortalShell({
               </p>
 
               <p className="text-xs text-white/60">
-                Portal del paciente
+                {role === "admin"
+                  ? "Portal administrativo"
+                  : role === "doctor"
+                    ? "Portal médico"
+                    : role === "partner"
+                      ? "Portal de partner"
+                      : "Portal AikuCare"}
               </p>
             </div>
           </Link>
@@ -167,12 +179,10 @@ export default function PortalShell({
         <div className="mt-auto border-t border-white/20 pt-5">
           <div className="mb-5 px-2">
             <p className="truncate text-sm font-medium">
-              {fullName || "Paciente"}
+              {fullName || "Usuario"}
             </p>
 
-            <p className="mt-1 truncate text-xs text-white/60">
-              {email}
-            </p>
+            <p className="mt-1 truncate text-xs text-white/60">{email}</p>
           </div>
 
           <LogoutButton />

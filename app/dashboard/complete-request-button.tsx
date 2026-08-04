@@ -21,8 +21,7 @@ export default function CompleteRequestButton({
     setLoading(true);
     setErrorMessage("");
     setShowConfirmation(false);
-    setLoading(false);
-    router.refresh();
+
     const supabase = createClient();
 
     const { data, error } = await supabase
@@ -32,7 +31,7 @@ export default function CompleteRequestButton({
         updated_at: new Date().toISOString(),
       })
       .eq("id", requestId)
-      .eq("status", "aceptada")
+      .in("status", ["asignada", "aceptada"])
       .select("id, status");
 
     if (error) {
