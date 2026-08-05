@@ -13,6 +13,7 @@ type PatientRequestDetailButtonProps = {
     addressReferences?: string;
     doctorName?: string | null;
     patientName?: string | null;
+    patientPhone?: string | null;
     medicalRecordNumber?: string | null;
     patientAge?: number | null;
     latitude?: number | null;
@@ -106,7 +107,7 @@ export default function PatientRequestDetailButton({
                   Información del paciente
                 </h3>
 
-                <div className="mt-4 grid gap-4 sm:grid-cols-3">
+                <div className="mt-4 grid gap-4 sm:grid-cols-2">
                   <div>
                     <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                       Nombre
@@ -137,6 +138,15 @@ export default function PatientRequestDetailButton({
                       request.patientAge !== undefined
                         ? `${request.patientAge} años`
                         : "Sin registrar"}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      Teléfono
+                    </p>
+
+                    <p className="mt-1 text-sm font-medium text-slate-900">
+                      {request.patientPhone || "Sin teléfono registrado"}
                     </p>
                   </div>
                 </div>

@@ -123,15 +123,24 @@ export default async function AdminRequestsPage({
     .from("service_requests")
     .select(
       `
-        id,
-        service_type,
-        reason,
-        status,
-        requested_at,
-        patient_id,
-        partner_id,
-        doctor_id
-      `,
+    id,
+    service_type,
+    reason,
+    symptoms,
+    status,
+    requested_at,
+    patient_id,
+    partner_id,
+    doctor_id,
+    patient_name,
+    medical_record_number,
+    patient_age,
+    patient_phone,
+    attention_address,
+    address_references,
+    latitude,
+    longitude
+  `,
       { count: "exact" },
     )
     .order("requested_at", { ascending: false });
@@ -180,6 +189,8 @@ export default async function AdminRequestsPage({
             id,
             medical_record_number,
             birth_date,
+            patient_phone,
+            patient_age,
             address_references,
             postal_code,
             state,
@@ -388,29 +399,10 @@ export default async function AdminRequestsPage({
           {requests?.length ? (
             requests.map((request) => {
               const patient = profileById.get(request.patient_id);
-              const patientDetails = patientProfileById.get(request.patient_id);
 
               const doctor = request.doctor_id
                 ? profileById.get(request.doctor_id)
                 : null;
-
-              const address = [
-                patientDetails?.street,
-                patientDetails?.exterior_number
-                  ? `Ext. ${patientDetails.exterior_number}`
-                  : null,
-                patientDetails?.interior_number
-                  ? `Int. ${patientDetails.interior_number}`
-                  : null,
-                patientDetails?.neighborhood,
-                patientDetails?.municipality,
-                patientDetails?.state,
-                patientDetails?.postal_code
-                  ? `C.P. ${patientDetails.postal_code}`
-                  : null,
-              ]
-                .filter(Boolean)
-                .join(", ");
 
               return (
                 <article
@@ -465,15 +457,16 @@ export default async function AdminRequestsPage({
                         requestedAt: request.requested_at,
 
                         patientName:
-                          patient?.full_name || "Paciente sin nombre",
-                        patientEmail:
-                          emailById.get(request.patient_id) ||
-                          "Correo no disponible",
-                        medicalRecordNumber:
-                          patientDetails?.medical_record_number,
-                        birthDate: patientDetails?.birth_date,
-                        address,
-                        addressReferences: patientDetails?.address_references,
+                          request.patient_name || "Paciente sin nombre",
+                        patientEmail: "No aplica",
+                        medicalRecordNumber: request.medical_record_number,
+                        patientAge: request.patient_age,
+                        patientPhone: request.patient_phone,
+                        address: request.attention_address || "",
+                        addressReferences:
+                          request.address_references || undefined,
+                        latitude: request.latitude,
+                        longitude: request.longitude,
 
                         doctorName: doctor?.full_name ?? null,
                       }}

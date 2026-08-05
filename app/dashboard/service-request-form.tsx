@@ -57,6 +57,7 @@ export default function ServiceRequestForm({
   const [medicalRecordNumber, setMedicalRecordNumber] = useState("");
   const [patientName, setPatientName] = useState("");
   const [patientAge, setPatientAge] = useState("");
+  const [patientPhone, setPatientPhone] = useState("");
 
   function handleUseCurrentLocation() {
     if (!navigator.geolocation) {
@@ -105,6 +106,7 @@ export default function ServiceRequestForm({
       medical_record_number: medicalRecordNumber.trim(),
       patient_name: patientName.trim(),
       patient_age: Number(patientAge),
+      patient_phone: patientPhone,
     });
 
     if (error) {
@@ -123,6 +125,7 @@ export default function ServiceRequestForm({
     setMedicalRecordNumber("");
     setPatientName("");
     setPatientAge("");
+    setPatientPhone("");
   }
 
   return (
@@ -189,7 +192,32 @@ export default function ServiceRequestForm({
           className="w-full rounded-lg border border-slate-300 px-4 py-3 text-slate-900"
         />
       </div>
+      <div>
+        <label
+          htmlFor="patientPhone"
+          className="mb-2 block text-sm font-medium text-slate-700"
+        >
+          Teléfono del paciente
+        </label>
 
+        <input
+          id="patientPhone"
+          type="tel"
+          inputMode="numeric"
+          autoComplete="tel"
+          maxLength={10}
+          pattern="[0-9]{10}"
+          value={patientPhone}
+          onChange={(event) => {
+            const value = event.target.value.replace(/\D/g, "").slice(0, 10);
+            setPatientPhone(value);
+          }}
+          placeholder="5512345678"
+          title="Ingresa un número mexicano de 10 dígitos"
+          required
+          className="w-full rounded-lg border border-slate-300 px-4 py-3 text-slate-900"
+        />
+      </div>
       <div>
         <label
           htmlFor="patientAge"

@@ -52,6 +52,7 @@ export default async function DashboardPage() {
         patient_name: string | null;
         medical_record_number: string | null;
         patient_age: number | null;
+        patient_phone: string | null;
         attention_address: string | null;
         address_references: string | null;
         latitude: number | null;
@@ -103,6 +104,7 @@ export default async function DashboardPage() {
   patient_name,
   medical_record_number,
   patient_age,
+  patient_phone,
   attention_address,
   address_references,
   latitude,
@@ -136,6 +138,7 @@ export default async function DashboardPage() {
     medical_record_number: string | null;
     patient_name: string | null;
     patient_age: number | null;
+    patient_phone: string | null;
     attention_address: string | null;
     address_references: string | null;
   };
@@ -151,6 +154,7 @@ export default async function DashboardPage() {
     patient_name: string | null;
     medical_record_number: string | null;
     patient_age: number | null;
+    patient_phone: string | null;
     symptoms: string | null;
     attention_address: string | null;
     address_references: string | null;
@@ -168,6 +172,7 @@ export default async function DashboardPage() {
     patient_name: string | null;
     medical_record_number: string | null;
     patient_age: number | null;
+    patient_phone: string | null;
     symptoms: string | null;
     attention_address: string | null;
     address_references: string | null;
@@ -197,6 +202,7 @@ export default async function DashboardPage() {
         medical_record_number,
         patient_name,
         patient_age,
+        patient_phone,
         attention_address,
         address_references
       `,
@@ -231,6 +237,7 @@ export default async function DashboardPage() {
   patient_name,
   medical_record_number,
   patient_age,
+  patient_phone,
   attention_address,
   address_references,
   latitude,
@@ -254,6 +261,7 @@ export default async function DashboardPage() {
   patient_name,
   medical_record_number,
   patient_age,
+  patient_phone,
   attention_address,
   address_references,
   latitude,
@@ -486,6 +494,12 @@ export default async function DashboardPage() {
                                   : "Sin registrar"}
                               </strong>
                             </span>
+                            <span>
+                              Teléfono:{" "}
+                              <strong className="font-semibold text-slate-700">
+                                {request.patient_phone || "Sin teléfono"}
+                              </strong>
+                            </span>
                           </div>
 
                           <p className="mt-2 text-xs text-slate-500">
@@ -518,6 +532,7 @@ export default async function DashboardPage() {
                             patientName: request.patient_name,
                             medicalRecordNumber: request.medical_record_number,
                             patientAge: request.patient_age,
+                            patientPhone: request.patient_phone,
                             symptoms:
                               request.symptoms ||
                               request.reason ||
@@ -665,6 +680,12 @@ export default async function DashboardPage() {
                                   : "Sin registrar"}
                               </strong>
                             </span>
+                            <span>
+                              Teléfono:{" "}
+                              <strong className="font-semibold text-slate-700">
+                                {request.patient_phone || "Sin teléfono"}
+                              </strong>
+                            </span>
                           </div>
 
                           <p className="mt-2 text-xs text-slate-500">
@@ -699,6 +720,7 @@ export default async function DashboardPage() {
                             patientName: request.patient_name,
                             medicalRecordNumber: request.medical_record_number,
                             patientAge: request.patient_age,
+                            patientPhone: request.patient_phone,
                             symptoms:
                               request.symptoms ||
                               request.reason ||
@@ -793,6 +815,12 @@ export default async function DashboardPage() {
                                       : "Sin registrar"}
                                   </strong>
                                 </span>
+                                <span>
+                                  Teléfono:{" "}
+                                  <strong className="font-semibold text-slate-700">
+                                    {request.patient_phone || "Sin teléfono"}
+                                  </strong>
+                                </span>
                               </div>
 
                               <p className="mt-2 text-xs text-slate-500">
@@ -823,6 +851,7 @@ export default async function DashboardPage() {
                               medicalRecordNumber:
                                 request.medical_record_number,
                               patientAge: request.patient_age,
+                              patientPhone: request.patient_phone,
                               symptoms:
                                 request.symptoms ||
                                 request.reason ||
@@ -913,6 +942,12 @@ export default async function DashboardPage() {
                                       : "Sin registrar"}
                                   </strong>
                                 </span>
+                                <span>
+                                  Teléfono:{" "}
+                                  <strong className="font-semibold text-slate-700">
+                                    {request.patient_phone || "Sin teléfono"}
+                                  </strong>
+                                </span>
                               </div>
 
                               <p className="mt-2 text-xs text-slate-500">
@@ -946,6 +981,7 @@ export default async function DashboardPage() {
                                 medicalRecordNumber:
                                   request.medical_record_number,
                                 patientAge: request.patient_age,
+                                patientPhone: request.patient_phone,
                                 symptoms:
                                   request.symptoms ||
                                   request.reason ||
@@ -1032,6 +1068,12 @@ export default async function DashboardPage() {
                                   : "Sin registrar"}
                               </strong>
                             </span>
+                            <span>
+                              Teléfono:{" "}
+                              <strong className="font-semibold text-slate-700">
+                                {request.patient_phone || "Sin teléfono"}
+                              </strong>
+                            </span>
                           </div>
 
                           <p className="mt-2 text-xs text-slate-500">
@@ -1064,6 +1106,7 @@ export default async function DashboardPage() {
                               medicalRecordNumber:
                                 request.medical_record_number,
                               patientAge: request.patient_age,
+                              patientPhone: request.patient_phone,
                               symptoms:
                                 request.symptoms ||
                                 request.reason ||
@@ -1198,6 +1241,7 @@ export default async function DashboardPage() {
                                 medicalRecordNumber:
                                   request.medical_record_number,
                                 patientAge: request.patient_age,
+                                patientPhone: request.patient_phone,
                                 symptoms:
                                   request.symptoms ||
                                   request.reason ||

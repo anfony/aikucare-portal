@@ -15,7 +15,10 @@ export type RequestDetail = {
   birthDate?: string | null;
   address: string;
   addressReferences?: string | null;
-
+  patientAge?: number | null;
+  patientPhone?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
   doctorName?: string | null;
 };
 
@@ -166,9 +169,7 @@ export default function RequestDetailModal({
           </section>
 
           <section className="rounded-2xl border border-[#dcebed] bg-white p-5">
-            <h3 className="font-bold text-[#123f53]">
-              Datos del paciente
-            </h3>
+            <h3 className="font-bold text-[#123f53]">Datos del paciente</h3>
 
             <dl className="mt-5 grid gap-5 sm:grid-cols-2">
               <div>
@@ -199,20 +200,32 @@ export default function RequestDetailModal({
               </div>
 
               <div>
-                <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                   Edad
-                </dt>
-                <dd className="mt-1 text-sm font-medium text-slate-900">
-                  {age !== null ? `${age} años` : "Sin registrar"}
-                </dd>
+                </p>
+
+                <p className="mt-1 text-sm font-medium text-slate-900">
+                  {request.patientAge !== null &&
+                  request.patientAge !== undefined
+                    ? `${request.patientAge} años`
+                    : "Sin registrar"}
+                </p>
+              </div>
+
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  Teléfono
+                </p>
+
+                <p className="mt-1 text-sm font-medium text-slate-900">
+                  {request.patientPhone || "Sin teléfono registrado"}
+                </p>
               </div>
             </dl>
           </section>
 
           <section className="rounded-2xl border border-[#dcebed] bg-white p-5">
-            <h3 className="font-bold text-[#123f53]">
-              Dirección de atención
-            </h3>
+            <h3 className="font-bold text-[#123f53]">Dirección de atención</h3>
 
             <p className="mt-4 text-sm leading-6 text-slate-700">
               {request.address || "Sin dirección registrada"}
@@ -227,6 +240,32 @@ export default function RequestDetailModal({
                 <p className="mt-1 text-sm leading-6 text-slate-700">
                   {request.addressReferences}
                 </p>
+              </div>
+            )}
+            {request.latitude && request.longitude && (
+              <div className="mt-4">
+                <p className="mb-2 text-sm font-semibold text-slate-900">
+                  Ubicación de la atención
+                </p>
+
+                <div className="overflow-hidden rounded-xl border border-slate-200">
+                  <iframe
+                    title="Ubicación de la atención"
+                    src={`https://www.google.com/maps?q=${request.latitude},${request.longitude}&z=16&output=embed`}
+                    className="h-64 w-full"
+                    loading="lazy"
+                    referrerPolicy="no-referrer-when-downgrade"
+                  />
+                </div>
+
+                <a
+                  href={`https://www.google.com/maps?q=${request.latitude},${request.longitude}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="mt-3 inline-flex text-sm font-semibold text-[#123f53] hover:underline"
+                >
+                  Abrir ubicación en Google Maps
+                </a>
               </div>
             )}
           </section>
