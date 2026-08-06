@@ -11,6 +11,7 @@ export default function LogoutButton() {
 
     const supabase = createClient();
     await supabase.auth.signOut();
+    localStorage.removeItem("aikucare-last-activity");
 
     for (let index = sessionStorage.length - 1; index >= 0; index -= 1) {
       const key = sessionStorage.key(index);

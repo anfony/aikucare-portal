@@ -11,6 +11,7 @@ export default function LoginForm() {
   const searchParams = useSearchParams();
   const confirmed = searchParams.get("confirmed");
   const inactive = searchParams.get("inactive");
+  const expired = searchParams.get("expired");
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -58,6 +59,7 @@ export default function LoginForm() {
       return;
     }
 
+    localStorage.setItem("aikucare-last-activity", String(Date.now()));
     window.location.href = "/dashboard";
   }
 
@@ -234,6 +236,16 @@ export default function LoginForm() {
               <p>
                 No fue posible confirmar tu cuenta. Solicita un nuevo enlace.
               </p>
+            </div>
+          )}
+
+          {expired === "true" && (
+            <div
+              role="status"
+              className="mt-6 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-800"
+            >
+              Tu sesión se cerró después de 10 minutos sin actividad. Ingresa
+              nuevamente para continuar.
             </div>
           )}
 
