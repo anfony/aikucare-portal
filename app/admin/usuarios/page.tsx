@@ -8,11 +8,17 @@ import { createClient } from "@/lib/supabase/server";
 
 type AdminUsersPageProps = {
   searchParams: Promise<{
-    page?: string;
+    page?: string | string[];
+    name?: string | string[];
+    role?: string | string[];
+    status?: string | string[];
+    pageSize?: string | string[];
   }>;
 };
 
-const PAGE_SIZE = 20;
+function firstValue(value?: string | string[]) {
+  return Array.isArray(value) ? value[0] : value;
+}
 
 export default async function AdminUsersPage({
   searchParams,
@@ -39,22 +45,44 @@ export default async function AdminUsersPage({
 
   const params = await searchParams;
 
-  const requestedPage = Number(params.page ?? "1");
+  const currentName = firstValue(params.name)?.trim() ?? "";
+  const requestedRole = firstValue(params.role) ?? "todos";
+  const currentRole = ["admin", "doctor", "partner"].includes(requestedRole)
+    ? requestedRole
+    : "todos";
+  const requestedStatus = firstValue(params.status) ?? "todos";
+  const currentStatus = ["activo", "inactivo"].includes(requestedStatus)
+    ? requestedStatus
+    : "todos";
+  const requestedPageSize = Number(firstValue(params.pageSize));
+  const pageSize = [10, 15, 20].includes(requestedPageSize)
+    ? requestedPageSize
+    : 10;
+  const requestedPage = Number(firstValue(params.page) ?? "1");
   const currentPage =
     Number.isInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
 
-  const from = (currentPage - 1) * PAGE_SIZE;
-  const to = from + PAGE_SIZE - 1;
+  const from = (currentPage - 1) * pageSize;
+  const to = from + pageSize - 1;
 
-  const {
-    data: profiles,
-    count,
-    error,
-  } = await supabase
+  let profilesQuery = supabase
     .from("profiles")
     .select("id, full_name, role, active, created_at", { count: "exact" })
-    .order("created_at", { ascending: false })
-    .range(from, to);
+    .order("created_at", { ascending: false });
+
+  if (currentName) {
+    profilesQuery = profilesQuery.ilike("full_name", `%${currentName}%`);
+  }
+
+  if (currentRole !== "todos") {
+    profilesQuery = profilesQuery.eq("role", currentRole);
+  }
+
+  if (currentStatus !== "todos") {
+    profilesQuery = profilesQuery.eq("active", currentStatus === "activo");
+  }
+
+  const { data: profiles, count, error } = await profilesQuery.range(from, to);
 
   if (error) {
     console.error("Error al consultar usuarios:", error.message);
@@ -80,10 +108,22 @@ export default async function AdminUsersPage({
     ]),
   );
   const totalUsers = count ?? 0;
-  const totalPages = Math.max(1, Math.ceil(totalUsers / PAGE_SIZE));
+  const totalPages = Math.max(1, Math.ceil(totalUsers / pageSize));
 
-  if (currentPage > totalPages && totalUsers > 0) {
-    redirect(`/admin/usuarios?page=${totalPages}`);
+  function buildUsersUrl(page: number) {
+    const urlParams = new URLSearchParams({
+      page: String(page),
+      name: currentName,
+      role: currentRole,
+      status: currentStatus,
+      pageSize: String(pageSize),
+    });
+
+    return `/admin/usuarios?${urlParams.toString()}`;
+  }
+
+  if (currentPage > totalPages) {
+    redirect(buildUsersUrl(totalPages));
   }
 
   return (
@@ -114,9 +154,113 @@ export default async function AdminUsersPage({
           </Link>
         </div>
 
-        <div className="mt-6 flex items-center justify-between gap-4">
+        <form
+          action="/admin/usuarios"
+          className="mt-6 grid gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-4 md:grid-cols-2 xl:grid-cols-[minmax(220px,1fr)_180px_180px_110px_auto] xl:items-end"
+        >
+          <input type="hidden" name="page" value="1" />
+
+          <div>
+            <label
+              htmlFor="name"
+              className="text-sm font-medium text-slate-700"
+            >
+              Nombre
+            </label>
+            <input
+              id="name"
+              name="name"
+              type="search"
+              defaultValue={currentName}
+              placeholder="Buscar por nombre"
+              className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-[#123f53]"
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="role"
+              className="text-sm font-medium text-slate-700"
+            >
+              Rol
+            </label>
+            <select
+              id="role"
+              name="role"
+              defaultValue={currentRole}
+              className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-[#123f53]"
+            >
+              <option value="todos">Todos los roles</option>
+              <option value="admin">Administrador</option>
+              <option value="doctor">Médico</option>
+              <option value="partner">Partner</option>
+            </select>
+          </div>
+
+          <div>
+            <label
+              htmlFor="status"
+              className="text-sm font-medium text-slate-700"
+            >
+              Estado
+            </label>
+            <select
+              id="status"
+              name="status"
+              defaultValue={currentStatus}
+              className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-[#123f53]"
+            >
+              <option value="todos">Todos</option>
+              <option value="activo">Activos</option>
+              <option value="inactivo">Inactivos</option>
+            </select>
+          </div>
+
+          <div>
+            <label
+              htmlFor="pageSize"
+              className="text-sm font-medium text-slate-700"
+            >
+              Mostrar
+            </label>
+            <select
+              id="pageSize"
+              name="pageSize"
+              defaultValue={String(pageSize)}
+              className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-[#123f53]"
+            >
+              <option value="10">10</option>
+              <option value="15">15</option>
+              <option value="20">20</option>
+            </select>
+          </div>
+
+          <div className="flex gap-2">
+            <button
+              type="submit"
+              className="rounded-xl bg-[#123f53] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0f3445]"
+            >
+              Filtrar
+            </button>
+
+            {(currentName ||
+              currentRole !== "todos" ||
+              currentStatus !== "todos" ||
+              pageSize !== 10) && (
+              <Link
+                href="/admin/usuarios"
+                className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
+              >
+                Limpiar
+              </Link>
+            )}
+          </div>
+        </form>
+
+        <div className="mt-5 flex items-center justify-between gap-4">
           <p className="text-sm text-slate-600">
-            {totalUsers} usuarios registrados
+            {totalUsers}{" "}
+            {totalUsers === 1 ? "usuario encontrado" : "usuarios encontrados"}
           </p>
 
           <p className="text-sm text-slate-500">
@@ -183,7 +327,9 @@ export default async function AdminUsersPage({
             })
           ) : (
             <div className="rounded-xl border border-dashed border-slate-300 p-8 text-center md:col-span-2 xl:col-span-3">
-              <p className="text-slate-600">No hay usuarios registrados.</p>
+              <p className="text-slate-600">
+                No hay usuarios que coincidan con los filtros seleccionados.
+              </p>
             </div>
           )}
         </div>
@@ -191,22 +337,28 @@ export default async function AdminUsersPage({
         <div className="mt-8 flex items-center justify-between border-t border-slate-200 pt-6">
           {currentPage > 1 ? (
             <Link
-              href={`/admin/usuarios?page=${currentPage - 1}`}
+              href={buildUsersUrl(currentPage - 1)}
               className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
             >
               ← Anterior
             </Link>
           ) : (
-            <span />
+            <span className="rounded-xl border border-slate-200 bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-400">
+              ← Anterior
+            </span>
           )}
 
-          {currentPage < totalPages && (
+          {currentPage < totalPages ? (
             <Link
-              href={`/admin/usuarios?page=${currentPage + 1}`}
+              href={buildUsersUrl(currentPage + 1)}
               className="rounded-xl bg-[#123f53] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#0f3445]"
             >
               Siguiente →
             </Link>
+          ) : (
+            <span className="rounded-xl bg-slate-200 px-4 py-2 text-sm font-semibold text-slate-400">
+              Siguiente →
+            </span>
           )}
         </div>
       </section>
