@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import RequestTimeline from "@/app/components/request-timeline";
 
 type PatientRequestDetailButtonProps = {
   request: {
@@ -244,6 +245,8 @@ export default function PatientRequestDetailButton({
                   </div>
                 )}
               </section>
+
+              <RequestTimeline requestId={request.id} />
             </div>
 
             <footer className="flex justify-end border-t border-slate-200 px-5 py-4 sm:px-7">

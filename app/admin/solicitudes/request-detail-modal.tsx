@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import RequestTimeline from "@/app/components/request-timeline";
 
 export type RequestDetail = {
   id: string;
@@ -46,24 +47,6 @@ function formatDate(date: string) {
   }).format(new Date(date));
 }
 
-function calculateAge(birthDate?: string | null) {
-  if (!birthDate) return null;
-
-  const birth = new Date(`${birthDate}T00:00:00`);
-  const today = new Date();
-
-  let age = today.getFullYear() - birth.getFullYear();
-
-  const birthdayPending =
-    today.getMonth() < birth.getMonth() ||
-    (today.getMonth() === birth.getMonth() &&
-      today.getDate() < birth.getDate());
-
-  if (birthdayPending) age--;
-
-  return age;
-}
-
 export default function RequestDetailModal({
   open,
   request,
@@ -88,8 +71,6 @@ export default function RequestDetailModal({
   }, [open, onClose]);
 
   if (!open) return null;
-
-  const age = calculateAge(request.birthDate);
 
   return (
     <div
@@ -269,6 +250,8 @@ export default function RequestDetailModal({
               </div>
             )}
           </section>
+
+          <RequestTimeline requestId={request.id} />
         </div>
 
         <footer className="sticky bottom-0 flex justify-end border-t border-slate-200 bg-white px-5 py-4 sm:px-7">
