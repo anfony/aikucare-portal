@@ -31,6 +31,11 @@ function getNavigation(role?: string | null) {
         href: "/admin/solicitudes",
         icon: "☷",
       },
+      {
+        label: "Nueva solicitud",
+        href: "/solicitudes/nueva",
+        icon: "+",
+      },
     ];
   }
 

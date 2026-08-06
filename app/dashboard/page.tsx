@@ -550,7 +550,7 @@ export default async function DashboardPage({
               {user.email}
             </p>
           </div>
-          {profile?.role === "partner" && (
+          {["admin", "partner"].includes(profile?.role ?? "") && (
             <Link
               href="/solicitudes/nueva"
               className="inline-flex w-fit self-start items-center justify-center rounded-xl bg-[#123f53] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0f3445] md:self-auto"

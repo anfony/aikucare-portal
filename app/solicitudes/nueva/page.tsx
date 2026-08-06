@@ -20,14 +20,16 @@ export default async function NuevaSolicitudPage() {
     .eq("id", user.id)
     .single();
 
-  if (profile?.role !== "partner") {
+  if (!profile || !["admin", "partner"].includes(profile.role)) {
     redirect("/dashboard");
   }
 
-  const { data: patientProfile } = await supabase
-    .from("patient_profiles")
-    .select(
-      `
+  const { data: patientProfile } =
+    profile.role === "partner"
+      ? await supabase
+          .from("patient_profiles")
+          .select(
+            `
       postal_code,
       state,
       municipality,
@@ -37,9 +39,10 @@ export default async function NuevaSolicitudPage() {
       interior_number,
       address_references
     `,
-    )
-    .eq("id", user.id)
-    .maybeSingle();
+          )
+          .eq("id", user.id)
+          .maybeSingle()
+      : { data: null };
 
   return (
     <main className="min-h-screen bg-[#f4f9fb] px-4 py-5 sm:px-6 sm:py-8 lg:px-8">
@@ -47,14 +50,23 @@ export default async function NuevaSolicitudPage() {
         <div className="mb-6 rounded-2xl border border-[#dcebed] bg-white px-5 py-5 shadow-sm sm:px-7">
           <PortalHeader
             title="Nueva solicitud"
-            subtitle="Cuéntanos qué atención necesitas y encontraremos la mejor opción para ti."
+            subtitle={
+              profile.role === "admin"
+                ? "Registra una nueva solicitud médica para un paciente."
+                : "Cuéntanos qué atención necesitas y encontraremos la mejor opción para ti."
+            }
             backHref="/dashboard"
           />
         </div>
 
         <ServiceRequestForm
           userId={user.id}
-          partnerName={profile.full_name || "Partner sin nombre"}
+          partnerName={
+            profile.full_name ||
+            (profile.role === "admin"
+              ? "Administrador AikuCare"
+              : "Partner sin nombre")
+          }
           patientAddress={{
             postalCode: patientProfile?.postal_code,
             state: patientProfile?.state,
