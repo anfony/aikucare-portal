@@ -310,6 +310,7 @@ export default async function DashboardPage({
   longitude
 `,
         )
+        .eq("doctor_id", user.id)
         .is("doctor_id", null)
         .eq("status", "pendiente")
         .order("requested_at", { ascending: false }),
@@ -539,7 +540,7 @@ export default async function DashboardPage({
               {profile?.role === "admin"
                 ? "Consulta la actividad general y administra el portal."
                 : profile?.role === "doctor"
-                  ? "Consulta las solicitudes disponibles y tus atenciones asignadas."
+                  ? "Consulta únicamente las atenciones que te han sido asignadas."
                   : profile?.role === "partner"
                     ? "Registra nuevas solicitudes y consulta las atenciones gestionadas por tu organización."
                     : "Bienvenido al portal de AikuCare."}
@@ -950,9 +951,9 @@ export default async function DashboardPage({
 
         {profile?.role === "doctor" && (
           <>
-            <div className="mt-8 grid gap-6 xl:grid-cols-2">
+            <div className="mt-8">
               {/* Solicitudes disponibles */}
-              <section className="rounded-2xl border border-slate-200 bg-slate-50 p-5">
+              <section className="hidden">
                 <div className="flex items-center justify-between gap-4">
                   <div>
                     <h2 className="text-xl font-semibold text-slate-900">
