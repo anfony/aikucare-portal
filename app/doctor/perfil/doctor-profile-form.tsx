@@ -35,6 +35,25 @@ export default function DoctorProfileForm({
   const [message, setMessage] = useState("");
   const [success, setSuccess] = useState(false);
 
+  const profileFields = [
+    fullName,
+    phone,
+    specialty,
+    professionalLicense,
+    biography,
+  ];
+  const completedFields = profileFields.filter((field) => field.trim()).length;
+  const profileProgress = Math.round(
+    (completedFields / profileFields.length) * 100,
+  );
+  const initials =
+    fullName
+      .trim()
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((name) => name[0]?.toUpperCase())
+      .join("") || "DR";
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
@@ -86,22 +105,66 @@ export default function DoctorProfileForm({
   }
 
   const inputClasses =
-    "w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900 shadow-sm outline-none transition focus:border-[#123f53] focus:ring-4 focus:ring-[#123f53]/10";
+    "w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-[#238c85] focus:ring-4 focus:ring-[#238c85]/10";
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-7">
-      <section>
-        <div className="mb-5">
-          <h3 className="text-lg font-bold text-[#123f53]">
-            Información personal
-          </h3>
+    <form onSubmit={handleSubmit} className="space-y-6">
+      <section className="relative overflow-hidden rounded-2xl bg-[#123f53] p-5 text-white shadow-sm sm:p-7">
+        <div className="absolute -right-16 -top-20 h-56 w-56 rounded-full bg-[#75d7c4]/15 blur-2xl" />
+        <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 items-center gap-4">
+            <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-white/15 text-xl font-bold ring-1 ring-white/20">
+              {initials}
+            </div>
+            <div className="min-w-0">
+              <span className="inline-flex rounded-full bg-white/10 px-2.5 py-1 text-xs font-semibold text-[#b8e8df]">
+                Perfil médico
+              </span>
+              <h2 className="mt-2 truncate text-xl font-bold sm:text-2xl">
+                {fullName.trim() || "Completa tu nombre"}
+              </h2>
+              <p className="mt-1 text-sm text-cyan-50/75">
+                {specialty.trim() || "Especialidad pendiente"}
+              </p>
+            </div>
+          </div>
 
-          <p className="mt-1 text-sm text-slate-500">
-            Datos visibles dentro del portal de AikuCare.
-          </p>
+          <div className="w-full sm:max-w-xs">
+            <div className="flex items-center justify-between text-xs font-semibold">
+              <span>Perfil completado</span>
+              <span>{profileProgress}%</span>
+            </div>
+            <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-white/15">
+              <div
+                className="h-full rounded-full bg-[#75d7c4] transition-all duration-300"
+                style={{ width: `${profileProgress}%` }}
+              />
+            </div>
+            <p className="mt-2 text-xs text-cyan-50/65">
+              {completedFields} de {profileFields.length} datos completados
+            </p>
+          </div>
         </div>
+      </section>
 
-        <div className="grid gap-5 sm:grid-cols-2">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="space-y-6">
+          <section className="rounded-2xl border border-[#dcebed] bg-white p-5 shadow-sm sm:p-7">
+            <div className="mb-5 flex items-start gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#eef6f8] text-lg text-[#123f53]">
+                ♙
+              </span>
+              <div>
+                <h3 className="text-lg font-bold text-[#123f53]">
+                  Información personal
+                </h3>
+                <p className="mt-1 text-sm text-slate-500">
+                  Datos de identificación y contacto dentro del portal.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid gap-5 sm:grid-cols-2">
           <div className="sm:col-span-2">
             <label
               htmlFor="fullName"
@@ -134,19 +197,25 @@ export default function DoctorProfileForm({
               disabled
               className={`${inputClasses} cursor-not-allowed bg-slate-100 text-slate-500`}
             />
-
-            <p className="mt-2 text-xs text-slate-500">
-              El correo de acceso no puede modificarse desde aquí.
+            <p className="mt-2 flex items-center gap-1.5 text-xs text-slate-500">
+              <span aria-hidden="true">⌁</span> Dato de acceso protegido
             </p>
           </div>
 
           <div>
-            <label
-              htmlFor="phone"
-              className="mb-2 block text-sm font-semibold text-[#123f53]"
-            >
-              Teléfono
-            </label>
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <label
+                htmlFor="phone"
+                className="text-sm font-semibold text-[#123f53]"
+              >
+                Teléfono
+              </label>
+              {!phone.trim() && (
+                <span className="rounded-full bg-amber-50 px-2 py-1 text-[11px] font-semibold text-amber-700">
+                  Sin completar
+                </span>
+              )}
+            </div>
 
             <input
               id="phone"
@@ -157,30 +226,39 @@ export default function DoctorProfileForm({
               className={inputClasses}
             />
           </div>
-        </div>
-      </section>
+            </div>
+          </section>
 
-      <div className="border-t border-slate-200" />
+          <section className="rounded-2xl border border-[#dcebed] bg-white p-5 shadow-sm sm:p-7">
+            <div className="mb-5 flex items-start gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#e8f8f6] text-lg text-[#087a6c]">
+                ✚
+              </span>
+              <div>
+                <h3 className="text-lg font-bold text-[#123f53]">
+                  Información profesional
+                </h3>
+                <p className="mt-1 text-sm text-slate-500">
+                  Credenciales, especialidad y experiencia médica.
+                </p>
+              </div>
+            </div>
 
-      <section>
-        <div className="mb-5">
-          <h3 className="text-lg font-bold text-[#123f53]">
-            Información profesional
-          </h3>
-
-          <p className="mt-1 text-sm text-slate-500">
-            Información relacionada con tu actividad médica.
-          </p>
-        </div>
-
-        <div className="grid gap-5 sm:grid-cols-2">
+            <div className="grid gap-5 sm:grid-cols-2">
           <div>
-            <label
-              htmlFor="specialty"
-              className="mb-2 block text-sm font-semibold text-[#123f53]"
-            >
-              Especialidad
-            </label>
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <label
+                htmlFor="specialty"
+                className="text-sm font-semibold text-[#123f53]"
+              >
+                Especialidad
+              </label>
+              {!specialty.trim() && (
+                <span className="rounded-full bg-amber-50 px-2 py-1 text-[11px] font-semibold text-amber-700">
+                  Sin completar
+                </span>
+              )}
+            </div>
 
             <input
               id="specialty"
@@ -192,12 +270,19 @@ export default function DoctorProfileForm({
           </div>
 
           <div>
-            <label
-              htmlFor="professionalLicense"
-              className="mb-2 block text-sm font-semibold text-[#123f53]"
-            >
-              Cédula profesional
-            </label>
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <label
+                htmlFor="professionalLicense"
+                className="text-sm font-semibold text-[#123f53]"
+              >
+                Cédula profesional
+              </label>
+              {!professionalLicense.trim() && (
+                <span className="rounded-full bg-amber-50 px-2 py-1 text-[11px] font-semibold text-amber-700">
+                  Sin completar
+                </span>
+              )}
+            </div>
 
             <input
               id="professionalLicense"
@@ -211,12 +296,19 @@ export default function DoctorProfileForm({
           </div>
 
           <div className="sm:col-span-2">
-            <label
-              htmlFor="biography"
-              className="mb-2 block text-sm font-semibold text-[#123f53]"
-            >
-              Descripción profesional
-            </label>
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <label
+                htmlFor="biography"
+                className="text-sm font-semibold text-[#123f53]"
+              >
+                Descripción profesional
+              </label>
+              {!biography.trim() && (
+                <span className="rounded-full bg-amber-50 px-2 py-1 text-[11px] font-semibold text-amber-700">
+                  Sin completar
+                </span>
+              )}
+            </div>
 
             <textarea
               id="biography"
@@ -232,23 +324,86 @@ export default function DoctorProfileForm({
               {biography.length}/500
             </p>
           </div>
+            </div>
+          </section>
         </div>
-      </section>
+
+        <aside className="rounded-2xl border border-[#dcebed] bg-white p-5 shadow-sm lg:sticky lg:top-6">
+          <div className="flex items-center justify-between gap-3">
+            <h3 className="font-bold text-[#123f53]">Vista previa</h3>
+            <span className="rounded-full bg-[#e8f8f6] px-2.5 py-1 text-[11px] font-semibold text-[#19766f]">
+              Vista del admin
+            </span>
+          </div>
+          <p className="mt-2 text-xs leading-5 text-slate-500">
+            Así se mostrará tu información profesional al administrador.
+          </p>
+
+          <div className="mt-5 rounded-2xl bg-gradient-to-br from-[#123f53] to-[#315f6f] p-5 text-center text-white">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-white/15 text-xl font-bold ring-1 ring-white/20">
+              {initials}
+            </div>
+            <p className="mt-3 font-bold">
+              {fullName.trim() || "Nombre pendiente"}
+            </p>
+            <p className="mt-1 text-sm text-cyan-50/70">
+              {specialty.trim() || "Especialidad sin registrar"}
+            </p>
+          </div>
+
+          <dl className="mt-5 space-y-4">
+            <div>
+              <dt className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                Cédula profesional
+              </dt>
+              <dd className="mt-1 text-sm font-medium text-slate-800">
+                {professionalLicense.trim() || "Sin registrar"}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                Teléfono
+              </dt>
+              <dd className="mt-1 text-sm font-medium text-slate-800">
+                {phone.trim() || "Sin registrar"}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                Descripción
+              </dt>
+              <dd className="mt-1 whitespace-pre-wrap text-sm leading-6 text-slate-600">
+                {biography.trim() || "Sin descripción profesional."}
+              </dd>
+            </div>
+          </dl>
+
+          <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs leading-5 text-slate-500">
+            El correo y los datos de acceso permanecen protegidos.
+          </div>
+        </aside>
+      </div>
 
       {message && (
         <div
           role="alert"
-          className={`rounded-xl border px-4 py-3 text-sm ${
+          className={`flex gap-3 rounded-xl border px-4 py-3 text-sm ${
             success
-              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+              ? "border-[#b8d7df] bg-[#eef6f8] text-[#123f53]"
               : "border-red-200 bg-red-50 text-red-700"
           }`}
         >
-          {message}
+          <span aria-hidden="true" className="font-bold">
+            {success ? "✓" : "!"}
+          </span>
+          <span>{message}</span>
         </div>
       )}
 
-      <div className="flex justify-end border-t border-slate-200 pt-6">
+      <div className="sticky bottom-4 z-20 flex flex-col gap-3 rounded-2xl border border-[#dcebed] bg-white/95 p-4 shadow-lg backdrop-blur sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-xs leading-5 text-slate-500">
+          Revisa la vista previa antes de guardar tus cambios.
+        </p>
         <button
           type="submit"
           disabled={loading}
