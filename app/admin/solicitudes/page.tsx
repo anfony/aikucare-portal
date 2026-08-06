@@ -4,6 +4,7 @@ import PortalShell from "@/app/components/portal-shell";
 import { createAdminClient } from "@/lib/supabase/admin";
 import RequestDetailButton from "./request-detail-button";
 import DoctorAssignment from "@/app/dashboard/doctor-assignment";
+import CancelRequestButton from "@/app/dashboard/cancel-request-button";
 import { createClient } from "@/lib/supabase/server";
 
 type AdminRequestsPageProps = {
@@ -480,29 +481,35 @@ export default async function AdminRequestsPage({
                   </div>
 
                   <div className="mt-5 flex flex-col gap-3 border-t border-slate-200 pt-5 sm:flex-row sm:items-center sm:justify-between">
-                    <RequestDetailButton
-                      request={{
-                        id: request.id,
-                        serviceType: formatServiceType(request.service_type),
-                        reason: request.reason,
-                        status: request.status,
-                        requestedAt: request.requested_at,
+                    <div className="flex flex-wrap items-center gap-4">
+                      <RequestDetailButton
+                        request={{
+                          id: request.id,
+                          serviceType: formatServiceType(request.service_type),
+                          reason: request.reason,
+                          status: request.status,
+                          requestedAt: request.requested_at,
 
-                        patientName:
-                          request.patient_name || "Paciente sin nombre",
-                        patientEmail: "No aplica",
-                        medicalRecordNumber: request.medical_record_number,
-                        patientAge: request.patient_age,
-                        patientPhone: request.patient_phone,
-                        address: request.attention_address || "",
-                        addressReferences:
-                          request.address_references || undefined,
-                        latitude: request.latitude,
-                        longitude: request.longitude,
+                          patientName:
+                            request.patient_name || "Paciente sin nombre",
+                          patientEmail: "No aplica",
+                          medicalRecordNumber: request.medical_record_number,
+                          patientAge: request.patient_age,
+                          patientPhone: request.patient_phone,
+                          address: request.attention_address || "",
+                          addressReferences:
+                            request.address_references || undefined,
+                          latitude: request.latitude,
+                          longitude: request.longitude,
 
-                        doctorName: doctor?.full_name ?? null,
-                      }}
-                    />
+                          doctorName: doctor?.full_name ?? null,
+                        }}
+                      />
+
+                      {["pendiente", "asignada", "aceptada"].includes(
+                        request.status,
+                      ) && <CancelRequestButton requestId={request.id} />}
+                    </div>
 
                     {request.status === "pendiente" && (
                       <DoctorAssignment
