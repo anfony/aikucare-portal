@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
 type Doctor = {
@@ -17,18 +18,24 @@ export default function DoctorAssignment({
   requestId,
   doctors,
 }: DoctorAssignmentProps) {
+  const router = useRouter();
   const [doctorId, setDoctorId] = useState("");
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
+  const [messageType, setMessageType] = useState<"error" | "success" | null>(
+    null,
+  );
 
   async function handleAssign() {
     if (!doctorId) {
-      setMessage("Selecciona un doctor");
+      setMessage("Selecciona un médico antes de continuar.");
+      setMessageType("error");
       return;
     }
 
     setLoading(true);
     setMessage("");
+    setMessageType(null);
 
     const supabase = createClient();
 
@@ -42,7 +49,11 @@ export default function DoctorAssignment({
       .eq("id", requestId);
 
     if (error) {
-      setMessage(`Error: ${error.message}`);
+      console.error("Error al asignar médico:", error.message);
+      setMessage(
+        "No fue posible asignar al médico. Inténtalo nuevamente en unos momentos.",
+      );
+      setMessageType("error");
     } else {
       const { error: slackError } = await supabase.functions.invoke(
         "slack-doctor-assignment",
@@ -60,43 +71,82 @@ export default function DoctorAssignment({
           slackError.message,
         );
 
-        setMessage(
-          "Doctor asignado correctamente, pero no se pudo enviar la notificación.",
-        );
-      } else {
-        setMessage("Doctor asignado y notificado correctamente");
       }
+
+      setMessage(
+        "La solicitud quedó actualizada. En un momento verás la información más reciente.",
+      );
+      setMessageType("success");
+      window.setTimeout(() => router.refresh(), 1800);
+      return;
     }
 
     setLoading(false);
   }
 
   return (
-    <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
-      <select
-        value={doctorId}
-        onChange={(event) => setDoctorId(event.target.value)}
-        className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
-      >
-        <option value="">Selecciona un doctor</option>
+    <div className="mt-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <select
+          value={doctorId}
+          onChange={(event) => setDoctorId(event.target.value)}
+          disabled={loading}
+          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          <option value="">Selecciona un doctor</option>
 
-        {doctors.map((doctor) => (
-          <option key={doctor.id} value={doctor.id}>
-            {doctor.full_name || "Doctor sin nombre"}
-          </option>
+          {doctors.map((doctor) => (
+            <option key={doctor.id} value={doctor.id}>
+              {doctor.full_name || "Doctor sin nombre"}
+            </option>
+          ))}
+        </select>
+
+        <button
+          type="button"
+          onClick={handleAssign}
+          disabled={loading}
+          className="rounded-lg bg-[#123f53] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#0f3445] disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {messageType === "success"
+            ? "Actualizando..."
+            : loading
+              ? "Asignando..."
+              : "Asignar"}
+        </button>
+      </div>
+
+      {message &&
+        (messageType === "success" ? (
+          <div
+            role="status"
+            aria-live="polite"
+            className="mt-3 flex gap-3 rounded-xl border border-[#b8d7df] bg-[#eef6f8] p-4 text-[#123f53]"
+          >
+            <span
+              aria-hidden="true"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#123f53] text-sm font-bold text-white"
+            >
+              ✓
+            </span>
+
+            <div>
+              <p className="text-sm font-semibold">
+                ¡Médico asignado con éxito!
+              </p>
+              <p className="mt-1 text-xs leading-5 text-[#315f6f]">
+                {message}
+              </p>
+            </div>
+          </div>
+        ) : (
+          <p
+            role="alert"
+            className="mt-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700"
+          >
+            {message}
+          </p>
         ))}
-      </select>
-
-      <button
-        type="button"
-        onClick={handleAssign}
-        disabled={loading}
-        className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-60"
-      >
-        {loading ? "Asignando..." : "Asignar"}
-      </button>
-
-      {message && <p className="text-xs text-slate-500">{message}</p>}
     </div>
   );
 }
