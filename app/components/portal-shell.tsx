@@ -5,6 +5,7 @@ import Image from "next/image";
 import { ReactNode, useState } from "react";
 import { usePathname } from "next/navigation";
 import LogoutButton from "@/app/dashboard/logout-button";
+import NotificationCenter from "@/app/components/notification-center";
 
 type PortalShellProps = {
   children: ReactNode;
@@ -224,7 +225,11 @@ export default function PortalShell({
           <div className="h-11 w-11" />
         </header>
 
-        <main className="mx-auto w-full max-w-7xl p-4 sm:p-6 lg:p-8">
+        <div className="fixed right-4 top-3 z-40 lg:static lg:flex lg:justify-end lg:px-8 lg:pt-6">
+          <NotificationCenter />
+        </div>
+
+        <main className="mx-auto w-full max-w-7xl p-4 sm:p-6 lg:px-8 lg:pb-8 lg:pt-4">
           {children}
         </main>
       </div>
