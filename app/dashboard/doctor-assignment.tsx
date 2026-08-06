@@ -85,13 +85,13 @@ export default function DoctorAssignment({
   }
 
   return (
-    <div className="mt-4">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+    <div className="mt-3 w-full min-w-0 sm:max-w-xl">
+      <div className="grid min-w-0 gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
         <select
           value={doctorId}
           onChange={(event) => setDoctorId(event.target.value)}
           disabled={loading}
-          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 disabled:cursor-not-allowed disabled:opacity-60"
+          className="w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 disabled:cursor-not-allowed disabled:opacity-60"
         >
           <option value="">Selecciona un doctor</option>
 
@@ -106,7 +106,7 @@ export default function DoctorAssignment({
           type="button"
           onClick={handleAssign}
           disabled={loading}
-          className="rounded-lg bg-[#123f53] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#0f3445] disabled:cursor-not-allowed disabled:opacity-60"
+          className="w-full rounded-lg bg-[#123f53] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#0f3445] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
         >
           {messageType === "success"
             ? "Actualizando..."

@@ -1529,15 +1529,21 @@ export default async function DashboardPage({
                                   : null,
                               }}
                             />
-                            {request.status === "pendiente" &&
-                              !request.doctor_id && (
-                                <DoctorAssignment
-                                  requestId={request.id}
-                                  doctors={adminDoctors}
-                                />
-                              )}
                           </div>
                         </div>
+
+                        {request.status === "pendiente" &&
+                          !request.doctor_id && (
+                            <div className="mt-4 border-t border-slate-200 pt-4">
+                              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                                Asignación médica
+                              </p>
+                              <DoctorAssignment
+                                requestId={request.id}
+                                doctors={adminDoctors}
+                              />
+                            </div>
+                          )}
                       </article>
                     ))
                   ) : (
