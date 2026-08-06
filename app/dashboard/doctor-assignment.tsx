@@ -44,7 +44,28 @@ export default function DoctorAssignment({
     if (error) {
       setMessage(`Error: ${error.message}`);
     } else {
-      setMessage("Doctor asignado correctamente");
+      const { error: slackError } = await supabase.functions.invoke(
+        "slack-doctor-assignment",
+        {
+          body: {
+            requestId,
+            doctorId,
+          },
+        },
+      );
+
+      if (slackError) {
+        console.error(
+          "El médico fue asignado, pero no se pudo enviar la notificación a Slack:",
+          slackError.message,
+        );
+
+        setMessage(
+          "Doctor asignado correctamente, pero no se pudo enviar la notificación.",
+        );
+      } else {
+        setMessage("Doctor asignado y notificado correctamente");
+      }
     }
 
     setLoading(false);
@@ -75,11 +96,7 @@ export default function DoctorAssignment({
         {loading ? "Asignando..." : "Asignar"}
       </button>
 
-      {message && (
-        <p className="text-xs text-slate-500">
-          {message}
-        </p>
-      )}
+      {message && <p className="text-xs text-slate-500">{message}</p>}
     </div>
   );
 }
