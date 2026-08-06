@@ -41,12 +41,12 @@ export default function RoleSelector({
   }
 
   return (
-    <div className="mt-3">
+    <div className="mt-3 min-w-0">
       <select
         value={role}
         disabled={saving}
         onChange={(event) => handleChange(event.target.value as UserRole)}
-        className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
+        className="w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
       >
         <option value="cliente">Cliente</option>
         <option value="doctor">Doctor</option>
