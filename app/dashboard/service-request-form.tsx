@@ -18,11 +18,13 @@ type PatientAddress = {
 
 type ServiceRequestFormProps = {
   userId: string;
+  partnerName: string;
   patientAddress?: PatientAddress;
 };
 
 export default function ServiceRequestForm({
   userId,
+  partnerName,
   patientAddress,
 }: ServiceRequestFormProps) {
   const formattedPatientAddress = [
@@ -54,12 +56,15 @@ export default function ServiceRequestForm({
   const [longitude, setLongitude] = useState("");
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
+  const [requestCreated, setRequestCreated] = useState(false);
   const [medicalRecordNumber, setMedicalRecordNumber] = useState("");
   const [patientName, setPatientName] = useState("");
   const [patientAge, setPatientAge] = useState("");
   const [patientPhone, setPatientPhone] = useState("");
 
   function handleUseCurrentLocation() {
+    setRequestCreated(false);
+
     if (!navigator.geolocation) {
       setMessage("Tu navegador no permite obtener la ubicación.");
       return;
@@ -90,24 +95,29 @@ export default function ServiceRequestForm({
     event.preventDefault();
     setLoading(true);
     setMessage("");
+    setRequestCreated(false);
 
     const supabase = createClient();
 
-    const { error } = await supabase.from("service_requests").insert({
-      partner_id: userId,
-      patient_id: null,
-      service_type: serviceType,
-      reason: symptoms.trim(),
-      symptoms: symptoms.trim(),
-      attention_address: attentionAddress || null,
-      address_references: addressReferences || null,
-      latitude: latitude ? Number(latitude) : null,
-      longitude: longitude ? Number(longitude) : null,
-      medical_record_number: medicalRecordNumber.trim(),
-      patient_name: patientName.trim(),
-      patient_age: Number(patientAge),
-      patient_phone: patientPhone,
-    });
+    const { data: createdRequest, error } = await supabase
+      .from("service_requests")
+      .insert({
+        partner_id: userId,
+        patient_id: null,
+        service_type: serviceType,
+        reason: symptoms.trim(),
+        symptoms: symptoms.trim(),
+        attention_address: attentionAddress || null,
+        address_references: addressReferences || null,
+        latitude: latitude ? Number(latitude) : null,
+        longitude: longitude ? Number(longitude) : null,
+        medical_record_number: medicalRecordNumber.trim(),
+        patient_name: patientName.trim(),
+        patient_age: Number(patientAge),
+        patient_phone: patientPhone,
+      })
+      .select("id")
+      .single();
 
     if (error) {
       setMessage(`Error: ${error.message}`);
@@ -115,12 +125,41 @@ export default function ServiceRequestForm({
       return;
     }
 
+    const { error: slackError } = await supabase.functions.invoke(
+      "slack-notifications",
+      {
+        body: {
+          type: "new_request",
+          request: {
+            id: createdRequest.id,
+            patientName: patientName.trim(),
+            patientPhone,
+            medicalRecordNumber: medicalRecordNumber.trim(),
+            serviceType,
+            symptoms: symptoms.trim(),
+            attentionAddress: attentionAddress || null,
+            partnerName,
+          },
+        },
+      },
+    );
+
+    if (slackError) {
+      console.error(
+        "La solicitud se creó, pero no fue posible enviar la notificación a Slack:",
+        slackError.message,
+      );
+    }
+
     setSymptoms("");
     setAttentionAddress("");
     setAddressReferences("");
     setLatitude("");
     setLongitude("");
-    setMessage("Solicitud creada correctamente");
+    setMessage(
+      "Recibimos los datos correctamente. Nuestro equipo ya puede revisar la solicitud y asignar al médico indicado.",
+    );
+    setRequestCreated(true);
     setLoading(false);
     setMedicalRecordNumber("");
     setPatientName("");
@@ -379,7 +418,32 @@ export default function ServiceRequestForm({
         {loading ? "Enviando..." : "Crear solicitud"}
       </button>
 
-      {message && <p className="text-sm text-slate-600">{message}</p>}
+      {message &&
+        (requestCreated ? (
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex gap-3 rounded-xl border border-[#b8d7df] bg-[#eef6f8] p-4 text-[#123f53]"
+          >
+            <span
+              aria-hidden="true"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#123f53] text-sm font-bold text-white"
+            >
+              ✓
+            </span>
+
+            <div>
+              <p className="font-semibold">¡Solicitud creada con éxito!</p>
+              <p className="mt-1 text-sm leading-6 text-[#315f6f]">
+                {message}
+              </p>
+            </div>
+          </div>
+        ) : (
+          <p role="status" aria-live="polite" className="text-sm text-slate-600">
+            {message}
+          </p>
+        ))}
     </form>
   );
 }

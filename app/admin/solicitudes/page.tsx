@@ -429,7 +429,9 @@ export default async function AdminRequestsPage({
                         </p>
 
                         <p className="mt-1 text-sm font-medium text-[#315f6f]">
-                          {patient?.full_name || "Paciente sin nombre"}
+                          {patient?.full_name ||
+                            request.patient_name ||
+                            "Paciente sin nombre"}
                         </p>
 
                         <p className="mt-3 line-clamp-2 text-sm leading-6 text-slate-700">

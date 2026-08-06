@@ -16,7 +16,7 @@ export default async function NuevaSolicitudPage() {
 
   const { data: profile } = await supabase
     .from("profiles")
-    .select("role")
+    .select("role, full_name")
     .eq("id", user.id)
     .single();
 
@@ -150,6 +150,7 @@ export default async function NuevaSolicitudPage() {
             <div className="px-4 py-6 sm:px-7 sm:py-7">
               <ServiceRequestForm
                 userId={user.id}
+                partnerName={profile.full_name || "Partner sin nombre"}
                 patientAddress={{
                   postalCode: patientProfile?.postal_code,
                   state: patientProfile?.state,

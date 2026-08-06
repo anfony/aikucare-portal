@@ -12,6 +12,14 @@ export default function LogoutButton() {
     const supabase = createClient();
     await supabase.auth.signOut();
 
+    for (let index = sessionStorage.length - 1; index >= 0; index -= 1) {
+      const key = sessionStorage.key(index);
+
+      if (key?.startsWith("aikucare-dashboard-summary:")) {
+        sessionStorage.removeItem(key);
+      }
+    }
+
     window.location.href = "/";
   }
 

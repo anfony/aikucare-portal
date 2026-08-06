@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import AcceptRequestButton from "./accept-request-button";
 import CompleteRequestButton from "./complete-request-button";
 import PatientRequestDetailButton from "./patient-request-detail-button";
+import DashboardSummaryModal from "./dashboard-summary-modal";
 
 export default async function DashboardPage() {
   const supabase = await createClient();
@@ -372,6 +373,14 @@ export default async function DashboardPage() {
     ["finalizada", "cancelada", "rechazada"].includes(request.status),
   );
 
+  const assignedDoctorRequests = doctorRequests.filter(
+    (request) => request.status === "asignada",
+  ).length;
+
+  const acceptedDoctorRequests = doctorRequests.filter(
+    (request) => request.status === "aceptada",
+  ).length;
+
   let adminDoctors: { id: string; full_name: string | null }[] = [];
 
   if (profile?.role === "admin") {
@@ -398,6 +407,23 @@ export default async function DashboardPage() {
       email={user.email}
       role={profile?.role}
     >
+      {profile?.role === "admin" && (
+        <DashboardSummaryModal
+          role="admin"
+          userId={user.id}
+          pendingRequests={adminStats.pendingRequests}
+        />
+      )}
+
+      {profile?.role === "doctor" && (
+        <DashboardSummaryModal
+          role="doctor"
+          userId={user.id}
+          assignedRequests={assignedDoctorRequests}
+          acceptedRequests={acceptedDoctorRequests}
+        />
+      )}
+
       <section className="rounded-2xl bg-white p-5 shadow-sm sm:p-8">
         <div className="flex flex-col gap-6 border-b border-slate-200 pb-6 md:flex-row md:items-center md:justify-between">
           <div>
