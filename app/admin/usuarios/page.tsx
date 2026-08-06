@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import PortalShell from "@/app/components/portal-shell";
 import RoleSelector from "@/app/dashboard/role-selector";
 import DeactivateUserButton from "./deactivate-user-button";
+import DoctorProfileDetailButton from "./doctor-profile-detail-button";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -100,6 +101,28 @@ export default async function AdminUsersPage({
   if (authUsersError) {
     console.error("Error consultando usuarios de Auth:", authUsersError);
   }
+
+  const visibleDoctorIds = (profiles ?? [])
+    .filter((profile) => profile.role === "doctor")
+    .map((profile) => profile.id);
+
+  const { data: doctorProfiles, error: doctorProfilesError } = visibleDoctorIds.length
+    ? await adminClient
+        .from("doctor_profiles")
+        .select("id, phone, specialty, professional_license, biography")
+        .in("id", visibleDoctorIds)
+    : { data: [], error: null };
+
+  if (doctorProfilesError) {
+    console.warn("No fue posible consultar los perfiles médicos.");
+  }
+
+  const doctorProfileById = new Map(
+    (doctorProfiles ?? []).map((doctorProfile) => [
+      doctorProfile.id,
+      doctorProfile,
+    ]),
+  );
 
   const emailByUserId = new Map(
     (authUsers ?? []).map((authUser) => [
@@ -273,6 +296,7 @@ export default async function AdminUsersPage({
             profiles.map((item) => {
               const userEmail =
                 emailByUserId.get(item.id) ?? "Correo no disponible";
+              const doctorProfile = doctorProfileById.get(item.id);
 
               return (
                 <article
@@ -307,6 +331,23 @@ export default async function AdminUsersPage({
 
                   {item.id !== user.id && (
                     <div className="mt-4 border-t border-slate-200 pt-4">
+                      {item.role === "doctor" && (
+                        <div className="mb-4">
+                          <DoctorProfileDetailButton
+                            doctor={{
+                              fullName: item.full_name || "Médico sin nombre",
+                              email: userEmail,
+                              active: item.active,
+                              phone: doctorProfile?.phone,
+                              specialty: doctorProfile?.specialty,
+                              professionalLicense:
+                                doctorProfile?.professional_license,
+                              biography: doctorProfile?.biography,
+                            }}
+                          />
+                        </div>
+                      )}
+
                       <RoleSelector
                         profileId={item.id}
                         currentRole={item.role}
