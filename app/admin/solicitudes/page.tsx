@@ -8,14 +8,17 @@ import { createClient } from "@/lib/supabase/server";
 
 type AdminRequestsPageProps = {
   searchParams: Promise<{
-    page?: string;
-    status?: string;
-    partner?: string;
-    doctor?: string;
+    page?: string | string[];
+    status?: string | string[];
+    partner?: string | string[];
+    doctor?: string | string[];
+    pageSize?: string | string[];
   }>;
 };
 
-const PAGE_SIZE = 20;
+function firstValue(value?: string | string[]) {
+  return Array.isArray(value) ? value[0] : value;
+}
 
 const allowedStatuses = [
   "todos",
@@ -86,21 +89,25 @@ export default async function AdminRequestsPage({
   }
 
   const params = await searchParams;
-  const currentPartner = params.partner ?? "todos";
-  const currentDoctor = params.doctor ?? "todos";
-  const requestedPage = Number(params.page ?? "1");
+  const currentPartner = firstValue(params.partner) ?? "todos";
+  const currentDoctor = firstValue(params.doctor) ?? "todos";
+  const requestedPageSize = Number(firstValue(params.pageSize));
+  const pageSize = [10, 15, 20].includes(requestedPageSize)
+    ? requestedPageSize
+    : 10;
+  const requestedPage = Number(firstValue(params.page) ?? "1");
 
   const currentPage =
     Number.isInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
 
-  const requestedStatus = params.status ?? "todos";
+  const requestedStatus = firstValue(params.status) ?? "todos";
 
   const currentStatus = allowedStatuses.includes(requestedStatus)
     ? requestedStatus
     : "todos";
 
-  const from = (currentPage - 1) * PAGE_SIZE;
-  const to = from + PAGE_SIZE - 1;
+  const from = (currentPage - 1) * pageSize;
+  const to = from + pageSize - 1;
 
   const adminClient = createAdminClient();
 
@@ -258,11 +265,7 @@ export default async function AdminRequestsPage({
   const partners = partnerProfiles ?? [];
 
   const totalRequests = count ?? 0;
-  const totalPages = Math.max(1, Math.ceil(totalRequests / PAGE_SIZE));
-
-  if (currentPage > totalPages && totalRequests > 0) {
-    redirect(`/admin/solicitudes?page=${totalPages}&status=${currentStatus}`);
-  }
+  const totalPages = Math.max(1, Math.ceil(totalRequests / pageSize));
 
   function buildPageUrl(page: number) {
     const searchParams = new URLSearchParams({
@@ -270,9 +273,14 @@ export default async function AdminRequestsPage({
       status: currentStatus,
       partner: currentPartner,
       doctor: currentDoctor,
+      pageSize: String(pageSize),
     });
 
     return `/admin/solicitudes?${searchParams.toString()}`;
+  }
+
+  if (currentPage > totalPages) {
+    redirect(buildPageUrl(totalPages));
   }
 
   return (
@@ -306,8 +314,10 @@ export default async function AdminRequestsPage({
         <div className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <form
             action="/admin/solicitudes"
-            className="grid w-full gap-4 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_auto]"
+            className="grid w-full gap-4 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_110px_auto]"
           >
+            <input type="hidden" name="page" value="1" />
+
             <div>
               <label
                 htmlFor="status"
@@ -376,6 +386,26 @@ export default async function AdminRequestsPage({
                     {doctor.full_name || "Médico sin nombre"}
                   </option>
                 ))}
+              </select>
+            </div>
+
+            <div>
+              <label
+                htmlFor="pageSize"
+                className="text-sm font-medium text-slate-700"
+              >
+                Mostrar
+              </label>
+
+              <select
+                id="pageSize"
+                name="pageSize"
+                defaultValue={String(pageSize)}
+                className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-[#123f53]"
+              >
+                <option value="10">10</option>
+                <option value="15">15</option>
+                <option value="20">20</option>
               </select>
             </div>
 
@@ -502,16 +532,22 @@ export default async function AdminRequestsPage({
               ← Anterior
             </Link>
           ) : (
-            <span />
+            <span className="rounded-xl border border-slate-200 bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-400">
+              ← Anterior
+            </span>
           )}
 
-          {currentPage < totalPages && (
+          {currentPage < totalPages ? (
             <Link
               href={buildPageUrl(currentPage + 1)}
               className="rounded-xl bg-[#123f53] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#0f3445]"
             >
               Siguiente →
             </Link>
+          ) : (
+            <span className="rounded-xl bg-slate-200 px-4 py-2 text-sm font-semibold text-slate-400">
+              Siguiente →
+            </span>
           )}
         </div>
       </section>
