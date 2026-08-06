@@ -8,7 +8,31 @@ import CompleteRequestButton from "./complete-request-button";
 import PatientRequestDetailButton from "./patient-request-detail-button";
 import DashboardSummaryModal from "./dashboard-summary-modal";
 
-export default async function DashboardPage() {
+type DashboardPageProps = {
+  searchParams: Promise<{
+    historyPage?: string | string[];
+    historySize?: string | string[];
+  }>;
+};
+
+export default async function DashboardPage({
+  searchParams,
+}: DashboardPageProps) {
+  const dashboardSearchParams = await searchParams;
+  const requestedHistorySize = Number(
+    Array.isArray(dashboardSearchParams.historySize)
+      ? dashboardSearchParams.historySize[0]
+      : dashboardSearchParams.historySize,
+  );
+  const historyPageSize = [10, 15, 20].includes(requestedHistorySize)
+    ? requestedHistorySize
+    : 10;
+  const requestedHistoryPage = Number(
+    Array.isArray(dashboardSearchParams.historyPage)
+      ? dashboardSearchParams.historyPage[0]
+      : dashboardSearchParams.historyPage,
+  );
+
   const supabase = await createClient();
 
   const {
@@ -372,6 +396,32 @@ export default async function DashboardPage() {
   const doctorRequestHistory = doctorRequests.filter((request) =>
     ["finalizada", "cancelada", "rechazada"].includes(request.status),
   );
+
+  const doctorHistoryTotalPages = Math.max(
+    1,
+    Math.ceil(doctorRequestHistory.length / historyPageSize),
+  );
+  const doctorHistoryCurrentPage = Math.min(
+    Number.isInteger(requestedHistoryPage) && requestedHistoryPage > 0
+      ? requestedHistoryPage
+      : 1,
+    doctorHistoryTotalPages,
+  );
+  const doctorHistoryFrom =
+    (doctorHistoryCurrentPage - 1) * historyPageSize;
+  const paginatedDoctorHistory = doctorRequestHistory.slice(
+    doctorHistoryFrom,
+    doctorHistoryFrom + historyPageSize,
+  );
+
+  function buildDoctorHistoryUrl(page: number) {
+    const params = new URLSearchParams({
+      historyPage: String(page),
+      historySize: String(historyPageSize),
+    });
+
+    return `/dashboard?${params.toString()}#historial-medico`;
+  }
 
   const assignedDoctorRequests = doctorRequests.filter(
     (request) => request.status === "asignada",
@@ -1043,8 +1093,11 @@ export default async function DashboardPage() {
                 </div>
               </section>
             </div>
-            <section className="mt-6 rounded-2xl border border-slate-200 bg-slate-50 p-5">
-              <div className="flex items-center justify-between gap-4">
+            <section
+              id="historial-medico"
+              className="mt-6 scroll-mt-6 rounded-2xl border border-slate-200 bg-slate-50 p-5"
+            >
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
                 <div>
                   <h2 className="text-xl font-semibold text-slate-900">
                     Historial médico
@@ -1055,14 +1108,42 @@ export default async function DashboardPage() {
                   </p>
                 </div>
 
-                <span className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-slate-600 shadow-sm">
-                  {doctorRequestHistory.length}
-                </span>
+                <div className="flex flex-wrap items-end gap-3">
+                  <form
+                    action="/dashboard#historial-medico"
+                    className="flex items-end gap-2"
+                  >
+                    <input type="hidden" name="historyPage" value="1" />
+                    <label className="text-xs font-medium text-slate-600">
+                      Mostrar
+                      <select
+                        name="historySize"
+                        defaultValue={String(historyPageSize)}
+                        className="mt-1 block rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700"
+                      >
+                        <option value="10">10</option>
+                        <option value="15">15</option>
+                        <option value="20">20</option>
+                      </select>
+                    </label>
+
+                    <button
+                      type="submit"
+                      className="rounded-lg border border-[#123f53] px-3 py-2 text-sm font-semibold text-[#123f53] transition hover:bg-[#eef6f8]"
+                    >
+                      Aplicar
+                    </button>
+                  </form>
+
+                  <span className="rounded-full bg-white px-3 py-2 text-xs font-semibold text-slate-600 shadow-sm">
+                    {doctorRequestHistory.length} en total
+                  </span>
+                </div>
               </div>
 
               <div className="mt-5 space-y-4">
                 {doctorRequestHistory.length ? (
-                  doctorRequestHistory.map((request) => (
+                  paginatedDoctorHistory.map((request) => (
                     <article
                       key={request.id}
                       className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
@@ -1160,6 +1241,46 @@ export default async function DashboardPage() {
                   </div>
                 )}
               </div>
+
+              {doctorRequestHistory.length > 0 && (
+                <div className="mt-6 flex flex-col gap-3 border-t border-slate-200 pt-5 sm:flex-row sm:items-center sm:justify-between">
+                  <p className="text-sm text-slate-600">
+                    Página {doctorHistoryCurrentPage} de {doctorHistoryTotalPages}
+                  </p>
+
+                  <div className="flex items-center gap-2">
+                    {doctorHistoryCurrentPage > 1 ? (
+                      <Link
+                        href={buildDoctorHistoryUrl(
+                          doctorHistoryCurrentPage - 1,
+                        )}
+                        className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
+                      >
+                        ← Anterior
+                      </Link>
+                    ) : (
+                      <span className="rounded-lg border border-slate-200 bg-slate-100 px-4 py-2 text-sm font-semibold text-slate-400">
+                        ← Anterior
+                      </span>
+                    )}
+
+                    {doctorHistoryCurrentPage < doctorHistoryTotalPages ? (
+                      <Link
+                        href={buildDoctorHistoryUrl(
+                          doctorHistoryCurrentPage + 1,
+                        )}
+                        className="rounded-lg bg-[#123f53] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#0f3445]"
+                      >
+                        Siguiente →
+                      </Link>
+                    ) : (
+                      <span className="rounded-lg bg-slate-200 px-4 py-2 text-sm font-semibold text-slate-400">
+                        Siguiente →
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )}
             </section>
           </>
         )}
