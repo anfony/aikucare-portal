@@ -109,7 +109,7 @@ export default function DoctorProfileForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
-      <section className="relative overflow-hidden rounded-2xl bg-[#123f53] p-5 text-white shadow-sm sm:p-7">
+      <section className="relative overflow-hidden rounded-[24px] bg-[#123f53] p-5 text-white shadow-lg shadow-[#123f53]/15 sm:p-7">
         <div className="absolute -right-16 -top-20 h-56 w-56 rounded-full bg-[#75d7c4]/15 blur-2xl" />
         <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex min-w-0 items-center gap-4">
@@ -149,7 +149,7 @@ export default function DoctorProfileForm({
 
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="space-y-6">
-          <section className="rounded-2xl border border-[#dcebed] bg-white p-5 shadow-sm sm:p-7">
+          <section className="rounded-[22px] border border-[#dcebed] bg-white p-5 shadow-sm transition hover:shadow-md sm:p-7">
             <div className="mb-5 flex items-start gap-3">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#eef6f8] text-lg text-[#123f53]">
                 ♙
@@ -229,7 +229,7 @@ export default function DoctorProfileForm({
             </div>
           </section>
 
-          <section className="rounded-2xl border border-[#dcebed] bg-white p-5 shadow-sm sm:p-7">
+          <section className="rounded-[22px] border border-[#dcebed] bg-white p-5 shadow-sm transition hover:shadow-md sm:p-7">
             <div className="mb-5 flex items-start gap-3">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#e8f8f6] text-lg text-[#087a6c]">
                 ✚
@@ -328,7 +328,7 @@ export default function DoctorProfileForm({
           </section>
         </div>
 
-        <aside className="rounded-2xl border border-[#dcebed] bg-white p-5 shadow-sm lg:sticky lg:top-6">
+        <aside className="rounded-[22px] border border-[#dcebed] bg-white p-5 shadow-md shadow-slate-200/50 lg:sticky lg:top-6">
           <div className="flex items-center justify-between gap-3">
             <h3 className="font-bold text-[#123f53]">Vista previa</h3>
             <span className="rounded-full bg-[#e8f8f6] px-2.5 py-1 text-[11px] font-semibold text-[#19766f]">
@@ -400,14 +400,14 @@ export default function DoctorProfileForm({
         </div>
       )}
 
-      <div className="sticky bottom-4 z-20 flex flex-col gap-3 rounded-2xl border border-[#dcebed] bg-white/95 p-4 shadow-lg backdrop-blur sm:flex-row sm:items-center sm:justify-between">
+      <div className="sticky bottom-4 z-20 flex flex-col gap-3 rounded-2xl border border-[#dcebed] bg-white/95 p-4 shadow-xl shadow-[#123f53]/10 backdrop-blur sm:flex-row sm:items-center sm:justify-between">
         <p className="text-xs leading-5 text-slate-500">
           Revisa la vista previa antes de guardar tus cambios.
         </p>
         <button
           type="submit"
           disabled={loading}
-          className="w-full cursor-pointer rounded-xl bg-[#123f53] px-6 py-3 font-semibold text-white transition hover:bg-[#0d3141] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
+          className="w-full cursor-pointer rounded-xl bg-[#123f53] px-6 py-3 font-semibold text-white shadow-md shadow-[#123f53]/20 transition hover:-translate-y-0.5 hover:bg-[#0d3141] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
         >
           {loading ? "Guardando..." : "Guardar cambios"}
         </button>

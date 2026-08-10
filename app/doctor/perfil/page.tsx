@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
-import PortalHeader from "@/app/components/portal-header";
+import PortalShell from "@/app/components/portal-shell";
 import DoctorProfileForm from "./doctor-profile-form";
 
 export default async function DoctorProfilePage() {
@@ -36,14 +37,35 @@ export default async function DoctorProfilePage() {
     .maybeSingle();
 
   return (
-    <main className="min-h-screen bg-[#f4f9fb] px-4 py-5 sm:px-6 sm:py-8 lg:px-8">
-      <div className="mx-auto max-w-5xl">
-        <div className="mb-6 rounded-2xl border border-[#dcebed] bg-white px-5 py-5 shadow-sm sm:px-7">
-          <PortalHeader
-            title="Mi perfil profesional"
-            subtitle="Actualiza tu información personal y profesional."
-            backHref="/dashboard"
-          />
+    <PortalShell
+      fullName={profile.full_name}
+      email={user.email}
+      role={profile.role}
+    >
+      <section className="mx-auto max-w-6xl rounded-[28px] border border-[#dcebed] bg-[#f8fbfc]/90 p-4 shadow-[0_22px_70px_-38px_rgba(18,63,83,0.35)] backdrop-blur-sm sm:p-6 lg:p-8">
+        <div className="relative mb-6 overflow-hidden rounded-[24px] bg-[#123f53] px-6 py-7 text-white shadow-lg shadow-[#123f53]/15 sm:px-8 sm:py-9">
+          <div className="absolute -right-16 -top-24 h-64 w-64 rounded-full bg-[#75d7c4]/20 blur-3xl" />
+          <div className="absolute -bottom-28 left-1/3 h-52 w-52 rounded-full bg-cyan-300/10 blur-3xl" />
+          <div className="relative flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#9fe1d5]">
+                Identidad profesional
+              </p>
+              <h1 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">
+                Mi perfil profesional
+              </h1>
+              <p className="mt-3 max-w-xl text-sm leading-6 text-cyan-50/75">
+                Mantén actualizados tus datos, credenciales y experiencia
+                médica dentro del portal.
+              </p>
+            </div>
+            <Link
+              href="/dashboard"
+              className="inline-flex w-fit items-center justify-center rounded-xl border border-white/15 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/15"
+            >
+              Volver al dashboard
+            </Link>
+          </div>
         </div>
 
         <DoctorProfileForm
@@ -57,7 +79,7 @@ export default async function DoctorProfilePage() {
             biography: doctorProfile?.biography,
           }}
         />
-      </div>
-    </main>
+      </section>
+    </PortalShell>
   );
 }
