@@ -26,9 +26,6 @@ const allowedStatuses = [
   "pendiente",
   "asignada",
   "aceptada",
-  "rechazada",
-  "programada",
-  "en_atencion",
   "finalizada",
   "cancelada",
 ];
@@ -56,15 +53,50 @@ function getStatusStyles(status: string) {
     pendiente: "bg-amber-100 text-amber-700",
     asignada: "bg-blue-100 text-blue-700",
     aceptada: "bg-emerald-100 text-emerald-700",
-    rechazada: "bg-rose-100 text-rose-700",
-    programada: "bg-violet-100 text-violet-700",
-    en_atencion: "bg-cyan-100 text-cyan-700",
     finalizada: "bg-green-100 text-green-700",
     cancelada: "bg-red-100 text-red-700",
   };
 
   return styles[status] ?? "bg-slate-100 text-slate-700";
 }
+
+const requestSectionDefinitions = [
+  {
+    status: "pendiente",
+    title: "Pendientes de asignación",
+    description: "Solicitudes nuevas que requieren asignar un médico.",
+    accent: "border-amber-200 bg-amber-50/70",
+    countStyle: "bg-amber-100 text-amber-800",
+  },
+  {
+    status: "asignada",
+    title: "Asignadas",
+    description: "Solicitudes que ya tienen un médico asignado.",
+    accent: "border-blue-200 bg-blue-50/60",
+    countStyle: "bg-blue-100 text-blue-800",
+  },
+  {
+    status: "aceptada",
+    title: "Aceptadas",
+    description: "Atenciones aceptadas por el médico.",
+    accent: "border-emerald-200 bg-emerald-50/60",
+    countStyle: "bg-emerald-100 text-emerald-800",
+  },
+  {
+    status: "finalizada",
+    title: "Finalizadas",
+    description: "Solicitudes atendidas y concluidas.",
+    accent: "border-green-200 bg-green-50/60",
+    countStyle: "bg-green-100 text-green-800",
+  },
+  {
+    status: "cancelada",
+    title: "Canceladas",
+    description: "Solicitudes canceladas antes de concluir la atención.",
+    accent: "border-red-200 bg-red-50/60",
+    countStyle: "bg-red-100 text-red-800",
+  },
+] as const;
 
 export default async function AdminRequestsPage({
   searchParams,
@@ -265,8 +297,66 @@ export default async function AdminRequestsPage({
 
   const partners = partnerProfiles ?? [];
 
+  const statusCountEntries = await Promise.all(
+    requestSectionDefinitions.map(async (section) => {
+      let countQuery = supabase
+        .from("service_requests")
+        .select("id", { count: "exact", head: true })
+        .eq("status", section.status);
+
+      if (currentPartner !== "todos") {
+        countQuery = countQuery.eq("partner_id", currentPartner);
+      }
+
+      if (currentDoctor !== "todos") {
+        countQuery = countQuery.eq("doctor_id", currentDoctor);
+      }
+
+      const { count: statusCount, error: statusCountError } = await countQuery;
+
+      if (statusCountError) {
+        console.error(
+          `Error al contar solicitudes ${section.status}:`,
+          statusCountError.message,
+        );
+      }
+
+      return [section.status, statusCount ?? 0] as const;
+    }),
+  );
+
+  const requestCountByStatus = new Map(statusCountEntries);
+  const trackedRequestTotal = statusCountEntries.reduce(
+    (total, [, statusCount]) => total + statusCount,
+    0,
+  );
+  const currentStatusDefinition = requestSectionDefinitions.find(
+    (section) => section.status === currentStatus,
+  );
+
   const totalRequests = count ?? 0;
   const totalPages = Math.max(1, Math.ceil(totalRequests / pageSize));
+  const requestSections = requestSectionDefinitions
+    .map((section) => ({
+      ...section,
+      requests: (requests ?? []).filter(
+        (request) => request.status === section.status,
+      ),
+      total: requestCountByStatus.get(section.status) ?? 0,
+    }))
+    .filter((section) => section.requests.length > 0);
+
+  function buildStatusUrl(status: string) {
+    const statusSearchParams = new URLSearchParams({
+      page: "1",
+      status,
+      partner: currentPartner,
+      doctor: currentDoctor,
+      pageSize: String(pageSize),
+    });
+
+    return `/admin/solicitudes?${statusSearchParams.toString()}`;
+  }
 
   function buildPageUrl(page: number) {
     const searchParams = new URLSearchParams({
@@ -290,57 +380,143 @@ export default async function AdminRequestsPage({
       email={user.email}
       role={currentProfile?.role}
     >
-      <section className="rounded-2xl bg-white p-5 shadow-sm sm:p-8">
-        <div className="flex flex-col gap-4 border-b border-slate-200 pb-6 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-sm font-medium text-slate-500">Administración</p>
+      <section className="overflow-hidden rounded-[28px] border border-[#dcebed] bg-[#f8fbfc] p-4 shadow-[0_22px_70px_-38px_rgba(18,63,83,0.35)] sm:p-6 lg:p-8">
+        <div className="relative overflow-hidden rounded-[24px] bg-[#123f53] px-6 py-7 text-white shadow-lg shadow-[#123f53]/15 sm:px-8 sm:py-9">
+          <div className="absolute -right-16 -top-24 h-64 w-64 rounded-full bg-[#75d7c4]/20 blur-3xl" />
+          <div className="absolute -bottom-28 left-1/3 h-52 w-52 rounded-full bg-cyan-300/10 blur-3xl" />
+          <div className="relative flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#9fe1d5]">
+                Centro de operaciones
+              </p>
+              <h1 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">
+                Gestión de solicitudes
+              </h1>
+              <p className="mt-3 max-w-xl text-sm leading-6 text-cyan-50/75">
+                Supervisa cada atención, consulta su avance y coordina al equipo
+                médico desde un solo lugar.
+              </p>
+            </div>
 
-            <h1 className="mt-2 text-3xl font-semibold text-slate-900">
-              Solicitudes
-            </h1>
-
-            <p className="mt-2 text-sm text-slate-600">
-              Consulta las solicitudes y asigna médicos.
-            </p>
+            <div className="flex flex-wrap items-end gap-3">
+              <div className="rounded-2xl border border-white/10 bg-white/10 px-5 py-3 backdrop-blur-sm">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-cyan-50/60">
+                  Total gestionado
+                </p>
+                <p className="mt-1 text-3xl font-bold">{trackedRequestTotal}</p>
+              </div>
+              <Link
+                href="/dashboard"
+                className="inline-flex items-center justify-center rounded-xl border border-white/15 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/15"
+              >
+                Volver al dashboard
+              </Link>
+            </div>
           </div>
-
-          <Link
-            href="/dashboard"
-            className="inline-flex w-fit items-center justify-center rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
-          >
-            Volver al dashboard
-          </Link>
         </div>
 
-        <div className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+          {requestSectionDefinitions.map((section) => {
+            const sectionCount = requestCountByStatus.get(section.status) ?? 0;
+            const selected = currentStatus === section.status;
+
+            return (
+              <Link
+                key={section.status}
+                href={buildStatusUrl(section.status)}
+                aria-current={selected ? "page" : undefined}
+                className={`group relative overflow-hidden rounded-2xl border p-5 transition duration-200 hover:-translate-y-1 hover:shadow-lg hover:shadow-slate-200/70 ${
+                  selected
+                    ? `${section.accent} ring-2 ring-[#123f53]/20`
+                    : "border-[#deeaed] bg-white hover:border-[#b8d7df]"
+                }`}
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <p className="text-3xl font-bold tracking-tight text-[#123f53]">
+                      {sectionCount}
+                    </p>
+                    <p className="mt-1 text-sm font-semibold text-slate-700">
+                      {section.title}
+                    </p>
+                  </div>
+                  <span
+                    aria-hidden="true"
+                    className={`flex h-9 w-9 items-center justify-center rounded-xl text-sm font-bold ${section.countStyle}`}
+                  >
+                    {section.title.charAt(0)}
+                  </span>
+                </div>
+                <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-slate-100">
+                  <div
+                    className="h-full rounded-full bg-[#238c85] transition-all"
+                    style={{
+                      width: `${trackedRequestTotal ? Math.max(4, (sectionCount / trackedRequestTotal) * 100) : 0}%`,
+                    }}
+                  />
+                </div>
+                <p className="mt-3 text-xs font-medium text-slate-500 transition group-hover:text-[#123f53]">
+                  Consultar solicitudes
+                </p>
+              </Link>
+            );
+          })}
+        </div>
+
+        {currentStatusDefinition && (
+          <div className="mt-5 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-slate-600">
+              Mostrando únicamente:{" "}
+              <span className="font-semibold text-slate-900">
+                {currentStatusDefinition.title}
+              </span>
+            </p>
+            <Link
+              href={buildStatusUrl("todos")}
+              className="w-fit text-sm font-semibold text-[#123f53] hover:underline"
+            >
+              Ver todas las solicitudes
+            </Link>
+          </div>
+        )}
+
+        <div className="mt-6 flex flex-col gap-5 rounded-2xl border border-[#deeaed] bg-white p-5 shadow-sm sm:flex-row sm:items-end sm:justify-between">
           <form
             action="/admin/solicitudes"
-            className="grid w-full gap-4 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_1fr_110px_auto]"
+            className={`grid w-full gap-4 sm:grid-cols-2 ${
+              currentStatus === "todos"
+                ? "xl:grid-cols-[1fr_1fr_1fr_110px_auto]"
+                : "xl:grid-cols-[1fr_1fr_110px_auto]"
+            }`}
           >
             <input type="hidden" name="page" value="1" />
 
-            <div>
-              <label
-                htmlFor="status"
-                className="text-sm font-medium text-slate-700"
-              >
-                Estado
-              </label>
+            {currentStatus === "todos" ? (
+              <div>
+                <label
+                  htmlFor="status"
+                  className="text-sm font-medium text-slate-700"
+                >
+                  Estado
+                </label>
 
-              <select
-                id="status"
-                name="status"
-                defaultValue={currentStatus}
-                className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-[#123f53]"
-              >
-                <option value="todos">Todos</option>
-                <option value="pendiente">Pendientes</option>
-                <option value="asignada">Asignadas</option>
-                <option value="aceptada">Aceptadas</option>
-                <option value="finalizada">Finalizadas</option>
-                <option value="cancelada">Canceladas</option>
-              </select>
-            </div>
+                <select
+                  id="status"
+                  name="status"
+                  defaultValue={currentStatus}
+                  className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-700 outline-none transition focus:border-[#238c85] focus:bg-white focus:ring-4 focus:ring-[#238c85]/10"
+                >
+                  <option value="todos">Todos</option>
+                  <option value="pendiente">Pendientes</option>
+                  <option value="asignada">Asignadas</option>
+                  <option value="aceptada">Aceptadas</option>
+                  <option value="finalizada">Finalizadas</option>
+                  <option value="cancelada">Canceladas</option>
+                </select>
+              </div>
+            ) : (
+              <input type="hidden" name="status" value={currentStatus} />
+            )}
 
             <div>
               <label
@@ -354,7 +530,7 @@ export default async function AdminRequestsPage({
                 id="partner"
                 name="partner"
                 defaultValue={currentPartner}
-                className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-[#123f53]"
+                  className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-700 outline-none transition focus:border-[#238c85] focus:bg-white focus:ring-4 focus:ring-[#238c85]/10"
               >
                 <option value="todos">Todos los partners</option>
 
@@ -378,7 +554,7 @@ export default async function AdminRequestsPage({
                 id="doctor"
                 name="doctor"
                 defaultValue={currentDoctor}
-                className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-[#123f53]"
+                  className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-700 outline-none transition focus:border-[#238c85] focus:bg-white focus:ring-4 focus:ring-[#238c85]/10"
               >
                 <option value="todos">Todos los médicos</option>
 
@@ -402,7 +578,7 @@ export default async function AdminRequestsPage({
                 id="pageSize"
                 name="pageSize"
                 defaultValue={String(pageSize)}
-                className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-[#123f53]"
+                  className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-700 outline-none transition focus:border-[#238c85] focus:bg-white focus:ring-4 focus:ring-[#238c85]/10"
               >
                 <option value="10">10</option>
                 <option value="15">15</option>
@@ -412,7 +588,7 @@ export default async function AdminRequestsPage({
 
             <button
               type="submit"
-              className="self-end rounded-xl bg-[#123f53] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#0f3445]"
+              className="self-end rounded-xl bg-[#123f53] px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-[#123f53]/15 transition hover:-translate-y-0.5 hover:bg-[#0f3445]"
             >
               Filtrar
             </button>
@@ -426,23 +602,69 @@ export default async function AdminRequestsPage({
           </div>
         </div>
 
-        <div className="mt-6 space-y-4">
+        <div className="mt-6 space-y-8">
           {requests?.length ? (
-            requests.map((request) => {
-              const patient = profileById.get(request.patient_id);
+            requestSections.map((section) => (
+              <section
+                key={section.status}
+                aria-labelledby={`section-${section.status}`}
+              >
+                <div
+                  className={`mb-3 flex flex-col gap-2 rounded-2xl border px-5 py-4 sm:flex-row sm:items-center sm:justify-between ${section.accent}`}
+                >
+                  <div>
+                    <h2
+                      id={`section-${section.status}`}
+                      className="text-lg font-semibold text-slate-900"
+                    >
+                      {section.title}
+                    </h2>
+                    <p className="mt-1 text-sm text-slate-600">
+                      {section.description}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      className={`w-fit rounded-full px-3 py-1 text-xs font-bold ${section.countStyle}`}
+                    >
+                      {section.total}{" "}
+                      {section.total === 1 ? "solicitud" : "solicitudes"}
+                    </span>
+                    {currentStatus === "todos" && (
+                      <Link
+                        href={buildStatusUrl(section.status)}
+                        className="rounded-full bg-white px-3 py-1 text-xs font-semibold text-[#123f53] shadow-sm transition hover:bg-slate-50"
+                      >
+                        Ver todas
+                      </Link>
+                    )}
+                  </div>
+                </div>
 
-              const doctor = request.doctor_id
-                ? profileById.get(request.doctor_id)
-                : null;
+                <div className="space-y-4">
+                  {section.requests.map((request) => {
+                    const patient = profileById.get(request.patient_id);
 
-              return (
+                    const doctor = request.doctor_id
+                      ? profileById.get(request.doctor_id)
+                      : null;
+                    const patientDisplayName =
+                      patient?.full_name ||
+                      request.patient_name ||
+                      "Paciente sin nombre";
+
+                    return (
                 <article
                   key={request.id}
-                  className="rounded-2xl border border-slate-200 bg-slate-50 p-5"
+                  className={`group rounded-2xl border bg-white p-5 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:shadow-slate-200/60 sm:p-6 ${
+                    request.status === "pendiente"
+                      ? "border-amber-200"
+                      : "border-[#deeaed]"
+                  }`}
                 >
                   <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
                     <div className="flex min-w-0 gap-4">
-                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-white text-xl text-[#123f53] shadow-sm">
+                      <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#e8f4f3] text-xl text-[#123f53] ring-4 ring-[#f4f9f9]">
                         {request.service_type === "domicilio"
                           ? "⌂"
                           : request.service_type === "videollamada"
@@ -451,21 +673,26 @@ export default async function AdminRequestsPage({
                       </div>
 
                       <div className="min-w-0">
-                        <p className="font-semibold text-slate-900">
-                          {formatServiceType(request.service_type)}
+                        <p className="truncate text-base font-bold text-slate-900 sm:text-lg">
+                          {patientDisplayName}
                         </p>
 
                         <p className="mt-1 text-sm text-slate-500">
                           {formatRequestDate(request.requested_at)}
                         </p>
 
-                        <p className="mt-1 text-sm font-medium text-[#315f6f]">
-                          {patient?.full_name ||
-                            request.patient_name ||
-                            "Paciente sin nombre"}
-                        </p>
+                        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                          <span className="rounded-full bg-[#eef6f8] px-2.5 py-1 font-semibold text-[#315f6f]">
+                            {formatServiceType(request.service_type)}
+                          </span>
+                          {request.medical_record_number && (
+                            <span className="text-slate-400">
+                              Exp. {request.medical_record_number}
+                            </span>
+                          )}
+                        </div>
 
-                        <p className="mt-3 line-clamp-2 text-sm leading-6 text-slate-700">
+                        <p className="mt-4 line-clamp-2 max-w-3xl text-sm leading-6 text-slate-600">
                           {request.reason}
                         </p>
                       </div>
@@ -480,7 +707,7 @@ export default async function AdminRequestsPage({
                     </span>
                   </div>
 
-                  <div className="mt-5 flex flex-col gap-3 border-t border-slate-200 pt-5 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="mt-5 flex flex-col gap-3 border-t border-[#e7eff1] bg-[#fbfdfd] px-1 pt-5 sm:flex-row sm:items-center sm:justify-between">
                     <div className="flex flex-wrap items-center gap-4">
                       <RequestDetailButton
                         request={{
@@ -519,8 +746,11 @@ export default async function AdminRequestsPage({
                     )}
                   </div>
                 </article>
-              );
-            })
+                    );
+                  })}
+                </div>
+              </section>
+            ))
           ) : (
             <div className="rounded-xl border border-dashed border-slate-300 p-10 text-center">
               <p className="text-slate-600">
