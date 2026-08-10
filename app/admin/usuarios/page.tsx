@@ -155,31 +155,42 @@ export default async function AdminUsersPage({
       email={user.email}
       role={currentProfile?.role}
     >
-      <section className="rounded-2xl bg-white p-5 shadow-sm sm:p-8">
-        <div className="flex flex-col gap-4 border-b border-slate-200 pb-6 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-sm font-medium text-slate-500">Administración</p>
-
-            <h1 className="mt-2 text-3xl font-semibold text-slate-900">
-              Usuarios
-            </h1>
-
-            <p className="mt-2 text-sm text-slate-600">
-              Administra los roles y el estado de los usuarios registrados.
-            </p>
+      <section className="overflow-hidden rounded-[28px] border border-[#dcebed] bg-[#f8fbfc] p-4 shadow-[0_22px_70px_-38px_rgba(18,63,83,0.35)] sm:p-6 lg:p-8">
+        <div className="relative overflow-hidden rounded-[24px] bg-[#123f53] px-6 py-7 text-white shadow-lg shadow-[#123f53]/15 sm:px-8 sm:py-9">
+          <div className="absolute -right-16 -top-24 h-64 w-64 rounded-full bg-[#75d7c4]/20 blur-3xl" />
+          <div className="relative flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#9fe1d5]">
+                Administración de accesos
+              </p>
+              <h1 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">
+                Gestión de usuarios
+              </h1>
+              <p className="mt-3 max-w-xl text-sm leading-6 text-cyan-50/75">
+                Controla perfiles, permisos y disponibilidad del equipo desde
+                una vista centralizada.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-end gap-3">
+              <div className="rounded-2xl border border-white/10 bg-white/10 px-5 py-3 backdrop-blur-sm">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-cyan-50/60">
+                  Usuarios encontrados
+                </p>
+                <p className="mt-1 text-3xl font-bold">{totalUsers}</p>
+              </div>
+              <Link
+                href="/dashboard"
+                className="inline-flex items-center justify-center rounded-xl border border-white/15 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-white/15"
+              >
+                Volver al dashboard
+              </Link>
+            </div>
           </div>
-
-          <Link
-            href="/dashboard"
-            className="inline-flex w-fit items-center justify-center rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
-          >
-            Volver al dashboard
-          </Link>
         </div>
 
         <form
           action="/admin/usuarios"
-          className="mt-6 grid gap-4 rounded-2xl border border-slate-200 bg-slate-50 p-4 md:grid-cols-2 xl:grid-cols-[minmax(220px,1fr)_180px_180px_110px_auto] xl:items-end"
+          className="mt-6 grid gap-4 rounded-2xl border border-[#deeaed] bg-white p-5 shadow-sm md:grid-cols-2 xl:grid-cols-[minmax(220px,1fr)_180px_180px_110px_auto] xl:items-end"
         >
           <input type="hidden" name="page" value="1" />
 
@@ -196,7 +207,7 @@ export default async function AdminUsersPage({
               type="search"
               defaultValue={currentName}
               placeholder="Buscar por nombre"
-              className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-[#123f53]"
+              className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-[#238c85] focus:bg-white focus:ring-4 focus:ring-[#238c85]/10"
             />
           </div>
 
@@ -211,7 +222,7 @@ export default async function AdminUsersPage({
               id="role"
               name="role"
               defaultValue={currentRole}
-              className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-[#123f53]"
+              className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-700 outline-none transition focus:border-[#238c85] focus:bg-white focus:ring-4 focus:ring-[#238c85]/10"
             >
               <option value="todos">Todos los roles</option>
               <option value="admin">Administrador</option>
@@ -231,7 +242,7 @@ export default async function AdminUsersPage({
               id="status"
               name="status"
               defaultValue={currentStatus}
-              className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-[#123f53]"
+              className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-700 outline-none transition focus:border-[#238c85] focus:bg-white focus:ring-4 focus:ring-[#238c85]/10"
             >
               <option value="todos">Todos</option>
               <option value="activo">Activos</option>
@@ -250,7 +261,7 @@ export default async function AdminUsersPage({
               id="pageSize"
               name="pageSize"
               defaultValue={String(pageSize)}
-              className="mt-2 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-700 outline-none focus:border-[#123f53]"
+              className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-sm text-slate-700 outline-none transition focus:border-[#238c85] focus:bg-white focus:ring-4 focus:ring-[#238c85]/10"
             >
               <option value="10">10</option>
               <option value="15">15</option>
@@ -301,7 +312,7 @@ export default async function AdminUsersPage({
               return (
                 <article
                   key={item.id}
-                  className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 p-4 sm:p-5"
+                  className="group min-w-0 overflow-hidden rounded-2xl border border-[#deeaed] bg-white p-4 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-[#b8d7df] hover:shadow-lg hover:shadow-slate-200/60 sm:p-5"
                 >
                   <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                     <div className="min-w-0 flex-1">

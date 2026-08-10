@@ -519,10 +519,13 @@ export default async function DashboardPage({
         />
       )}
 
-      <section className="rounded-2xl bg-white p-5 shadow-sm sm:p-8">
-        <div className="flex flex-col gap-6 border-b border-slate-200 pb-6 md:flex-row md:items-center md:justify-between">
+      <section className="overflow-hidden rounded-[28px] border border-[#dcebed] bg-[#f8fbfc] p-4 shadow-[0_22px_70px_-38px_rgba(18,63,83,0.35)] sm:p-6 lg:p-8">
+        <div className="relative overflow-hidden rounded-[24px] bg-[#123f53] px-6 py-7 text-white shadow-lg shadow-[#123f53]/15 sm:px-8 sm:py-9">
+          <div className="absolute -right-16 -top-24 h-64 w-64 rounded-full bg-[#75d7c4]/20 blur-3xl" />
+          <div className="absolute -bottom-28 left-1/3 h-52 w-52 rounded-full bg-cyan-300/10 blur-3xl" />
+          <div className="relative flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
           <div>
-            <p className="text-sm font-medium text-slate-500">
+            <p className="text-xs font-bold uppercase tracking-[0.22em] text-[#9fe1d5]">
               {profile?.role === "admin"
                 ? "Portal administrativo"
                 : profile?.role === "doctor"
@@ -532,11 +535,11 @@ export default async function DashboardPage({
                     : "Portal AikuCare"}
             </p>
 
-            <h1 className="mt-2 text-3xl font-semibold text-slate-900">
+            <h1 className="mt-3 text-3xl font-bold tracking-tight text-white sm:text-4xl">
               ¡Hola, {profile?.full_name?.split(" ")[0] || "Usuario"}!
             </h1>
 
-            <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
+            <p className="mt-3 max-w-2xl text-sm leading-6 text-cyan-50/75">
               {profile?.role === "admin"
                 ? "Consulta la actividad general y administra el portal."
                 : profile?.role === "doctor"
@@ -546,19 +549,20 @@ export default async function DashboardPage({
                     : "Bienvenido al portal de AikuCare."}
             </p>
 
-            <p className="mt-3 text-sm font-medium text-slate-700">
+            <p className="mt-4 text-sm font-medium text-cyan-50/70">
               {user.email}
             </p>
           </div>
           {["admin", "partner"].includes(profile?.role ?? "") && (
             <Link
               href="/solicitudes/nueva"
-              className="inline-flex w-fit self-start items-center justify-center rounded-xl bg-[#123f53] px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0f3445] md:self-auto"
+              className="inline-flex w-fit self-start items-center justify-center rounded-xl bg-[#75d7c4] px-5 py-3 text-sm font-bold text-[#123f53] shadow-lg shadow-black/10 transition hover:-translate-y-0.5 hover:bg-[#8be0d0] md:self-auto"
             >
               <span className="mr-2 text-lg">+</span>
               Nueva solicitud
             </Link>
           )}
+          </div>
         </div>
         {profile?.role === "partner" && (
           <div className="mt-8 grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
