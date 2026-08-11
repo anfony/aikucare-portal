@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import ModalPortal from "@/app/components/modal-portal";
 import RequestTimeline from "@/app/components/request-timeline";
 
 export type RequestDetail = {
@@ -73,6 +74,7 @@ export default function RequestDetailModal({
   if (!open) return null;
 
   return (
+    <ModalPortal>
     <div
       className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 px-4 py-6 backdrop-blur-sm"
       onMouseDown={(event) => {
@@ -265,5 +267,6 @@ export default function RequestDetailModal({
         </footer>
       </div>
     </div>
+    </ModalPortal>
   );
 }

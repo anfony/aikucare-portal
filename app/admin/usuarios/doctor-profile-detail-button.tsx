@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import ModalPortal from "@/app/components/modal-portal";
 
 export type DoctorProfileDetail = {
   fullName: string;
@@ -65,6 +66,7 @@ export default function DoctorProfileDetailButton({
       </button>
 
       {open && (
+        <ModalPortal>
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 px-4 py-6 backdrop-blur-sm"
           onMouseDown={(event) => {
@@ -162,6 +164,7 @@ export default function DoctorProfileDetailButton({
             </div>
           </section>
         </div>
+        </ModalPortal>
       )}
     </>
   );

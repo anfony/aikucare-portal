@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import ModalPortal from "@/app/components/modal-portal";
 import RequestTimeline from "@/app/components/request-timeline";
 
 type PatientRequestDetailButtonProps = {
@@ -68,6 +69,7 @@ export default function PatientRequestDetailButton({
       </button>
 
       {open && (
+        <ModalPortal>
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 px-4 py-6 backdrop-blur-sm"
           onMouseDown={(event) => {
@@ -260,6 +262,7 @@ export default function PatientRequestDetailButton({
             </footer>
           </div>
         </div>
+        </ModalPortal>
       )}
     </>
   );
