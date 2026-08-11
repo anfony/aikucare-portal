@@ -21,6 +21,67 @@ function firstValue(value?: string | string[]) {
   return Array.isArray(value) ? value[0] : value;
 }
 
+function getInitials(name?: string | null) {
+  const words = name?.trim().split(/\s+/).filter(Boolean) ?? [];
+
+  if (!words.length) return "MD";
+
+  return words
+    .slice(0, 2)
+    .map((word) => word.charAt(0))
+    .join("")
+    .toUpperCase();
+}
+
+function getRolePresentation(role: string) {
+  if (role === "doctor") {
+    return {
+      label: "Perfil médico",
+      subtitle: "Profesional de la salud",
+      badge: "+",
+      headerClass:
+        "from-[#123f53] via-[#174f62] to-[#176b70] text-[#9fe1d5]",
+    };
+  }
+
+  if (role === "admin") {
+    return {
+      label: "Administrador",
+      subtitle: "Gestión integral del portal",
+      badge: "A",
+      headerClass:
+        "from-[#172554] via-[#1e3a5f] to-[#315f6f] text-blue-100",
+    };
+  }
+
+  if (role === "partner") {
+    return {
+      label: "Partner",
+      subtitle: "Coordinación de servicios",
+      badge: "P",
+      headerClass:
+        "from-[#134e4a] via-[#176b70] to-[#238c85] text-emerald-100",
+    };
+  }
+
+  return {
+    label: "Usuario",
+    subtitle: "Acceso al portal",
+    badge: "U",
+    headerClass:
+      "from-slate-700 via-slate-600 to-[#315f6f] text-slate-100",
+  };
+}
+
+function formatRegistrationDate(date?: string | null) {
+  if (!date) return "Sin fecha";
+
+  return new Intl.DateTimeFormat("es-MX", {
+    month: "short",
+    year: "numeric",
+  }).format(new Date(date));
+}
+
 export default async function AdminUsersPage({
   searchParams,
 }: AdminUsersPageProps) {
@@ -308,42 +369,137 @@ export default async function AdminUsersPage({
               const userEmail =
                 emailByUserId.get(item.id) ?? "Correo no disponible";
               const doctorProfile = doctorProfileById.get(item.id);
+              const isDoctor = item.role === "doctor";
+              const displayName = item.full_name || "Sin nombre";
+              const rolePresentation = getRolePresentation(item.role);
+              const completedDoctorFields = doctorProfile
+                ? [
+                    doctorProfile.phone,
+                    doctorProfile.specialty,
+                    doctorProfile.professional_license,
+                    doctorProfile.biography,
+                  ].filter((value) => Boolean(value?.trim())).length
+                : 0;
+              const doctorProfileCompletion = completedDoctorFields * 25;
 
               return (
                 <article
                   key={item.id}
-                  className="group min-w-0 overflow-hidden rounded-2xl border border-[#deeaed] bg-white p-4 shadow-sm transition duration-200 hover:-translate-y-0.5 hover:border-[#b8d7df] hover:shadow-lg hover:shadow-slate-200/60 sm:p-5"
+                  className="group flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-[#cfe2e5] bg-white shadow-sm transition duration-200 hover:border-[#b8d7df] hover:shadow-lg hover:shadow-slate-200/60"
                 >
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-semibold text-slate-900">
-                        {item.full_name || "Sin nombre"}
-                      </p>
+                  <header
+                    className={`relative overflow-hidden bg-gradient-to-br px-5 py-5 text-white ${rolePresentation.headerClass}`}
+                  >
+                    <div className="absolute -right-8 -top-12 h-36 w-36 rounded-full bg-white/10 blur-2xl" />
+                    <div className="absolute -bottom-16 left-10 h-28 w-28 rounded-full bg-white/10 blur-2xl" />
 
-                      <p className="mt-1 break-all text-sm text-slate-600">
+                    <div className="relative flex items-start gap-4">
+                      <div className="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-white/20 bg-white/15 text-lg font-bold tracking-wide shadow-inner">
+                        {getInitials(item.full_name)}
+                        <span
+                          aria-hidden="true"
+                          className="absolute -bottom-1 -right-1 flex h-6 min-w-6 items-center justify-center rounded-full border-2 border-white/60 bg-[#75d7c4] px-1 text-[11px] font-bold leading-none text-[#123f53]"
+                        >
+                          {rolePresentation.badge}
+                        </span>
+                      </div>
+
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-current">
+                            {rolePresentation.label}
+                          </p>
+                          <span
+                            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                              item.active
+                                ? "bg-emerald-300/15 text-emerald-100 ring-1 ring-inset ring-emerald-200/20"
+                                : "bg-red-300/15 text-red-100 ring-1 ring-inset ring-red-200/20"
+                            }`}
+                          >
+                            <span
+                              className={`h-1.5 w-1.5 rounded-full ${
+                                item.active ? "bg-emerald-300" : "bg-red-300"
+                              }`}
+                            />
+                            {item.active ? "Activo" : "Inactivo"}
+                          </span>
+                        </div>
+
+                        <h2 className="mt-2 truncate text-lg font-bold tracking-tight text-white">
+                          {displayName}
+                        </h2>
+                        <p className="mt-1 truncate text-sm font-medium text-white/70">
+                          {isDoctor
+                            ? doctorProfile?.specialty ||
+                              "Especialidad por registrar"
+                            : rolePresentation.subtitle}
+                        </p>
+                      </div>
+                    </div>
+                  </header>
+
+                  <div className="flex flex-1 flex-col p-5">
+                    <div className="rounded-xl border border-[#deeaed] bg-[#f7fbfb] px-4 py-3">
+                      <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#5b7d88]">
+                        Contacto
+                      </p>
+                      <p className="mt-1 break-all text-sm font-medium text-slate-800">
                         {userEmail}
                       </p>
-
-                      <p className="mt-1 text-sm capitalize text-slate-500">
-                        {item.role}
-                      </p>
+                      {isDoctor && (
+                        <p className="mt-1 text-sm text-slate-500">
+                          {doctorProfile?.phone || "Teléfono sin registrar"}
+                        </p>
+                      )}
                     </div>
 
-                    <span
-                      className={`w-fit shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${
-                        item.active
-                          ? "bg-emerald-100 text-emerald-700"
-                          : "bg-red-100 text-red-700"
-                      }`}
-                    >
-                      {item.active ? "Activo" : "Inactivo"}
-                    </span>
-                  </div>
+                    <dl className="mt-4 grid grid-cols-2 gap-3">
+                      <div className="min-w-0 rounded-xl border border-slate-200 px-3 py-3">
+                        <dt className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                          {isDoctor ? "Cédula profesional" : "Tipo de acceso"}
+                        </dt>
+                        <dd className="mt-1 truncate text-sm font-semibold text-slate-800">
+                          {isDoctor
+                            ? doctorProfile?.professional_license ||
+                              "Sin registrar"
+                            : rolePresentation.label}
+                        </dd>
+                      </div>
+                      <div className="rounded-xl border border-slate-200 px-3 py-3">
+                        <dt className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                          {isDoctor ? "Perfil completado" : "Miembro desde"}
+                        </dt>
+                        <dd className="mt-1 text-sm font-semibold text-slate-800">
+                          {isDoctor
+                            ? `${doctorProfileCompletion}%`
+                            : formatRegistrationDate(item.created_at)}
+                        </dd>
+                        {isDoctor && (
+                          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100">
+                            <div
+                              className="h-full rounded-full bg-[#238c85]"
+                              style={{ width: `${doctorProfileCompletion}%` }}
+                            />
+                          </div>
+                        )}
+                      </div>
+                    </dl>
 
-                  {item.id !== user.id && (
-                    <div className="mt-4 border-t border-slate-200 pt-4">
-                      {item.role === "doctor" && (
-                        <div className="mb-4">
+                    {isDoctor && doctorProfile?.biography && (
+                      <p className="mt-4 line-clamp-2 text-sm leading-5 text-slate-500">
+                        {doctorProfile.biography}
+                      </p>
+                    )}
+
+                    {item.id === user.id ? (
+                      <div className="mt-auto pt-5">
+                        <p className="rounded-xl border border-blue-100 bg-blue-50 px-4 py-3 text-center text-xs font-semibold text-blue-700">
+                          Esta es tu cuenta actual
+                        </p>
+                      </div>
+                    ) : (
+                      <div className="mt-auto pt-5">
+                        {isDoctor && (
                           <DoctorProfileDetailButton
                             doctor={{
                               fullName: item.full_name || "Médico sin nombre",
@@ -356,24 +512,33 @@ export default async function AdminUsersPage({
                               biography: doctorProfile?.biography,
                             }}
                           />
+                        )}
+
+                        <div
+                          className={`${
+                            isDoctor ? "mt-5" : ""
+                          } border-t border-slate-200 pt-4`}
+                        >
+                          <p className="text-xs font-bold uppercase tracking-[0.12em] text-slate-400">
+                            Administración de cuenta
+                          </p>
+                          <RoleSelector
+                            profileId={item.id}
+                            currentRole={item.role}
+                          />
+
+                          <div className="mt-3">
+                            <DeactivateUserButton
+                              userId={item.id}
+                              userName={displayName}
+                              userEmail={userEmail}
+                              active={item.active}
+                            />
+                          </div>
                         </div>
-                      )}
-
-                      <RoleSelector
-                        profileId={item.id}
-                        currentRole={item.role}
-                      />
-
-                      <div className="mt-4">
-                        <DeactivateUserButton
-                          userId={item.id}
-                          userName={item.full_name || "este usuario"}
-                          userEmail={userEmail}
-                          active={item.active}
-                        />
                       </div>
-                    </div>
-                  )}
+                    )}
+                  </div>
                 </article>
               );
             })
