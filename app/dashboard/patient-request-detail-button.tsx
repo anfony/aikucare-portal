@@ -11,6 +11,8 @@ type PatientRequestDetailButtonProps = {
     symptoms: string;
     status: string;
     requestedAt: string;
+    requestDate: string;
+    partnerName: string;
     address?: string;
     addressReferences?: string;
     doctorName?: string | null;
@@ -168,7 +170,7 @@ export default function PatientRequestDetailButton({
                 <div className="mt-5 space-y-5">
                   <div>
                     <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                      Fecha de solicitud
+                      Fecha de creación
                     </p>
 
                     <p className="mt-1 text-sm font-medium text-slate-900">
@@ -176,6 +178,31 @@ export default function PatientRequestDetailButton({
                         dateStyle: "long",
                         timeStyle: "short",
                       }).format(new Date(request.requestedAt))}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      Fecha de la solicitud
+                    </p>
+
+                    <p className="mt-1 text-sm font-medium text-slate-900">
+                      {new Intl.DateTimeFormat("es-MX", {
+                        dateStyle: "long",
+                        timeZone: "UTC",
+                      }).format(
+                        new Date(`${request.requestDate}T12:00:00.000Z`),
+                      )}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                      Partner
+                    </p>
+
+                    <p className="mt-1 text-sm font-medium text-slate-900">
+                      {request.partnerName}
                     </p>
                   </div>
 

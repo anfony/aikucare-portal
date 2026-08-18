@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import { createServiceRequestAction } from "@/app/actions/create-service-request";
 
 type ServiceType = "videollamada" | "llamada" | "domicilio" | "consultorio";
 
@@ -16,11 +17,26 @@ type PatientAddress = {
   references?: string | null;
 };
 
+type PartnerOption = {
+  id: string;
+  name: string;
+};
+
 type ServiceRequestFormProps = {
   userId: string;
-  partnerName: string;
+  currentUserRole: "admin" | "partner";
+  partners: PartnerOption[];
   patientAddress?: PatientAddress;
 };
+
+function getTodayInMexico() {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Mexico_City",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
 
 const serviceOptions: {
   value: ServiceType;
@@ -56,7 +72,8 @@ const serviceOptions: {
 
 export default function ServiceRequestForm({
   userId,
-  partnerName,
+  currentUserRole,
+  partners,
   patientAddress,
 }: ServiceRequestFormProps) {
   const formattedPatientAddress = [
@@ -92,8 +109,21 @@ export default function ServiceRequestForm({
   const [patientName, setPatientName] = useState("");
   const [patientAge, setPatientAge] = useState("");
   const [patientPhone, setPatientPhone] = useState("");
+  const [requestDate, setRequestDate] = useState(getTodayInMexico);
+  const [selectedPartnerId, setSelectedPartnerId] = useState(
+    currentUserRole === "partner" &&
+      partners.some((partner) => partner.id === userId)
+      ? userId
+      : (partners[0]?.id ?? ""),
+  );
+
+  const selectedPartner = partners.find(
+    (partner) => partner.id === selectedPartnerId,
+  );
 
   const requiredFields = [
+    requestDate,
+    selectedPartnerId,
     serviceType,
     medicalRecordNumber,
     patientName,
@@ -141,47 +171,43 @@ export default function ServiceRequestForm({
     setMessage("");
     setRequestCreated(false);
 
-    const supabase = createClient();
-    const { data: createdRequest, error } = await supabase
-      .from("service_requests")
-      .insert({
-        partner_id: userId,
-        patient_id: null,
-        service_type: serviceType,
-        reason: symptoms.trim(),
-        symptoms: symptoms.trim(),
-        attention_address: attentionAddress || null,
-        address_references: addressReferences || null,
-        latitude: latitude ? Number(latitude) : null,
-        longitude: longitude ? Number(longitude) : null,
-        medical_record_number: medicalRecordNumber.trim(),
-        patient_name: patientName.trim(),
-        patient_age: Number(patientAge),
-        patient_phone: patientPhone,
-      })
-      .select("id")
-      .single();
+    const result = await createServiceRequestAction({
+      partnerId: selectedPartnerId,
+      requestDate,
+      serviceType,
+      symptoms,
+      attentionAddress,
+      addressReferences,
+      latitude,
+      longitude,
+      medicalRecordNumber,
+      patientName,
+      patientAge,
+      patientPhone,
+    });
 
-    if (error) {
-      setMessage(`Error: ${error.message}`);
+    if (!result.success) {
+      setMessage(`Error: ${result.message}`);
       setLoading(false);
       return;
     }
 
+    const supabase = createClient();
     const { error: slackError } = await supabase.functions.invoke(
       "slack-notifications",
       {
         body: {
           type: "new_request",
           request: {
-            id: createdRequest.id,
+            id: result.requestId,
             patientName: patientName.trim(),
             patientPhone,
             medicalRecordNumber: medicalRecordNumber.trim(),
             serviceType,
             symptoms: symptoms.trim(),
             attentionAddress: attentionAddress || null,
-            partnerName,
+            partnerName: result.partnerName,
+            requestDate,
           },
         },
       },
@@ -203,6 +229,7 @@ export default function ServiceRequestForm({
     setPatientName("");
     setPatientAge("");
     setPatientPhone("");
+    setRequestDate(getTodayInMexico());
     setMessage(
       "Recibimos los datos correctamente. Nuestro equipo ya puede revisar la solicitud y asignar al médico indicado.",
     );
@@ -251,6 +278,69 @@ export default function ServiceRequestForm({
             <div className="mb-5 flex items-start gap-3">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#eef6f8] font-bold text-[#123f53]">
                 1
+              </span>
+              <div>
+                <h3 className="text-lg font-bold text-[#123f53]">
+                  Datos de la solicitud
+                </h3>
+                <p className="mt-1 text-sm text-slate-500">
+                  Indica la fecha y el partner responsable de la solicitud.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid gap-5 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor="requestDate"
+                  className="mb-2 block text-sm font-semibold text-[#123f53]"
+                >
+                  Fecha de la solicitud
+                </label>
+                <input
+                  id="requestDate"
+                  type="date"
+                  value={requestDate}
+                  onChange={(event) => setRequestDate(event.target.value)}
+                  required
+                  className={inputClasses}
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="partnerId"
+                  className="mb-2 block text-sm font-semibold text-[#123f53]"
+                >
+                  Nombre del partner
+                </label>
+                <select
+                  id="partnerId"
+                  value={selectedPartnerId}
+                  onChange={(event) => setSelectedPartnerId(event.target.value)}
+                  required
+                  disabled={partners.length === 0}
+                  className={inputClasses}
+                >
+                  <option value="" disabled>
+                    {partners.length === 0
+                      ? "No hay partners activos"
+                      : "Selecciona un partner"}
+                  </option>
+                  {partners.map((partner) => (
+                    <option key={partner.id} value={partner.id}>
+                      {partner.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </section>
+
+          <section className="rounded-[22px] border border-[#dcebed] bg-white p-5 shadow-sm transition hover:shadow-md sm:p-7">
+            <div className="mb-5 flex items-start gap-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#eef6f8] font-bold text-[#123f53]">
+                2
               </span>
               <div>
                 <h3 className="text-lg font-bold text-[#123f53]">
@@ -314,7 +404,7 @@ export default function ServiceRequestForm({
           <section className="rounded-[22px] border border-[#dcebed] bg-white p-5 shadow-sm transition hover:shadow-md sm:p-7">
             <div className="mb-5 flex items-start gap-3">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#eef6f8] font-bold text-[#123f53]">
-                2
+                3
               </span>
               <div>
                 <h3 className="text-lg font-bold text-[#123f53]">
@@ -421,7 +511,7 @@ export default function ServiceRequestForm({
           <section className="rounded-[22px] border border-[#dcebed] bg-white p-5 shadow-sm transition hover:shadow-md sm:p-7">
             <div className="mb-5 flex items-start gap-3">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#eef6f8] font-bold text-[#123f53]">
-                3
+                4
               </span>
               <div>
                 <h3 className="text-lg font-bold text-[#123f53]">
@@ -458,7 +548,7 @@ export default function ServiceRequestForm({
             <div className="mb-5 flex items-start justify-between gap-3">
               <div className="flex items-start gap-3">
                 <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#eef6f8] font-bold text-[#123f53]">
-                  4
+                  5
                 </span>
                 <div>
                   <h3 className="text-lg font-bold text-[#123f53]">
@@ -608,6 +698,27 @@ export default function ServiceRequestForm({
           <dl className="mt-5 space-y-4">
             <div>
               <dt className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                Fecha de la solicitud
+              </dt>
+              <dd className="mt-1 text-sm font-medium text-slate-800">
+                {requestDate
+                  ? new Intl.DateTimeFormat("es-MX", {
+                      dateStyle: "long",
+                      timeZone: "UTC",
+                    }).format(new Date(`${requestDate}T12:00:00.000Z`))
+                  : "Sin completar"}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs font-semibold uppercase tracking-wide text-slate-400">
+                Partner
+              </dt>
+              <dd className="mt-1 text-sm font-medium text-slate-800">
+                {selectedPartner?.name ?? "Sin completar"}
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs font-semibold uppercase tracking-wide text-slate-400">
                 Paciente
               </dt>
               <dd className="mt-1 text-sm font-medium text-slate-800">
@@ -682,7 +793,7 @@ export default function ServiceRequestForm({
         </p>
         <button
           type="submit"
-          disabled={loading}
+          disabled={loading || partners.length === 0}
           className="w-full rounded-xl bg-[#123f53] px-6 py-3 font-semibold text-white shadow-md shadow-[#123f53]/20 transition hover:-translate-y-0.5 hover:bg-[#0d3141] disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto"
         >
           {loading ? "Creando solicitud..." : "Crear solicitud"}

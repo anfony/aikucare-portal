@@ -169,6 +169,7 @@ export default async function AdminRequestsPage({
     symptoms,
     status,
     requested_at,
+    request_date,
     patient_id,
     partner_id,
     doctor_id,
@@ -219,6 +220,12 @@ export default async function AdminRequestsPage({
     ),
   ];
 
+  const partnerIds = [
+    ...new Set(
+      (requests ?? []).map((request) => request.partner_id).filter(Boolean),
+    ),
+  ];
+
   const [{ data: patientProfiles }, { data: relatedProfiles }] =
     await Promise.all([
       patientIds.length
@@ -244,11 +251,13 @@ export default async function AdminRequestsPage({
             .in("id", patientIds)
         : Promise.resolve({ data: [] }),
 
-      [...patientIds, ...doctorIds].length
+      [...patientIds, ...doctorIds, ...partnerIds].length
         ? supabase
             .from("profiles")
             .select("id, full_name")
-            .in("id", [...new Set([...patientIds, ...doctorIds])])
+            .in("id", [
+              ...new Set([...patientIds, ...doctorIds, ...partnerIds]),
+            ])
         : Promise.resolve({ data: [] }),
     ]);
 
@@ -648,6 +657,9 @@ export default async function AdminRequestsPage({
                     const doctor = request.doctor_id
                       ? profileById.get(request.doctor_id)
                       : null;
+                    const partner = request.partner_id
+                      ? profileById.get(request.partner_id)
+                      : null;
                     const patientDisplayName =
                       patient?.full_name ||
                       request.patient_name ||
@@ -716,6 +728,9 @@ export default async function AdminRequestsPage({
                           reason: request.reason,
                           status: request.status,
                           requestedAt: request.requested_at,
+                          requestDate: request.request_date,
+                          partnerName:
+                            partner?.full_name || "Partner sin nombre",
 
                           patientName:
                             request.patient_name || "Paciente sin nombre",

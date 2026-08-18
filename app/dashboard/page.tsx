@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import DoctorAssignment from "./doctor-assignment";
 import PortalShell from "../components/portal-shell";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminDatabaseClient } from "@/lib/supabase/admin";
 import AcceptRequestButton from "./accept-request-button";
 import CompleteRequestButton from "./complete-request-button";
 import PatientRequestDetailButton from "./patient-request-detail-button";
@@ -90,6 +91,8 @@ export default async function DashboardPage({
         symptoms: string | null;
         status: string;
         requested_at: string;
+        request_date: string;
+        partner_id: string | null;
         doctor_id: string | null;
         patient_name: string | null;
         medical_record_number: string | null;
@@ -142,6 +145,8 @@ export default async function DashboardPage({
   symptoms,
   status,
   requested_at,
+  request_date,
+  partner_id,
   doctor_id,
   patient_name,
   medical_record_number,
@@ -176,6 +181,8 @@ export default async function DashboardPage({
     symptoms: string | null;
     status: string;
     requested_at: string;
+    request_date: string;
+    partner_id: string | null;
     doctor_id: string | null;
     medical_record_number: string | null;
     patient_name: string | null;
@@ -191,6 +198,8 @@ export default async function DashboardPage({
     reason: string;
     status: string;
     requested_at: string;
+    request_date: string;
+    partner_id: string | null;
     doctor_id: string | null;
     scheduled_at: string | null;
     patient_name: string | null;
@@ -210,6 +219,8 @@ export default async function DashboardPage({
     reason: string;
     status: string;
     requested_at: string;
+    request_date: string;
+    partner_id: string | null;
     doctor_id: string | null;
     patient_name: string | null;
     medical_record_number: string | null;
@@ -240,6 +251,8 @@ export default async function DashboardPage({
         symptoms,
         status,
         requested_at,
+        request_date,
+        partner_id,
         doctor_id,
         medical_record_number,
         patient_name,
@@ -274,6 +287,8 @@ export default async function DashboardPage({
   symptoms,
   status,
   requested_at,
+  request_date,
+  partner_id,
   scheduled_at,
   doctor_id,
   patient_name,
@@ -299,6 +314,8 @@ export default async function DashboardPage({
   symptoms,
   status,
   requested_at,
+  request_date,
+  partner_id,
   doctor_id,
   patient_name,
   medical_record_number,
@@ -366,6 +383,47 @@ export default async function DashboardPage({
         ],
       ),
     );
+  }
+
+  const relatedPartnerIds = [
+    ...new Set(
+      [
+        ...serviceRequests.map((request) => request.partner_id),
+        ...doctorRequests.map((request) => request.partner_id),
+        ...availableRequests.map((request) => request.partner_id),
+        ...(recentRequests ?? []).map((request) => request.partner_id),
+      ].filter((partnerId): partnerId is string => Boolean(partnerId)),
+    ),
+  ];
+  let partnerNameById = new Map<string, string>();
+
+  if (relatedPartnerIds.length > 0) {
+    const adminDatabase = createAdminDatabaseClient();
+    const { data: relatedPartners, error: relatedPartnersError } =
+      await adminDatabase
+        .from("profiles")
+        .select("id, full_name")
+        .in("id", relatedPartnerIds);
+
+    if (relatedPartnersError) {
+      console.error(
+        "Error al consultar partners relacionados:",
+        relatedPartnersError.message,
+      );
+    }
+
+    partnerNameById = new Map(
+      (relatedPartners ?? []).map((partner) => [
+        partner.id,
+        partner.full_name || "Partner sin nombre",
+      ]),
+    );
+  }
+
+  function getPartnerName(partnerId: string | null) {
+    return partnerId
+      ? (partnerNameById.get(partnerId) ?? "Partner sin nombre")
+      : "Sin partner asignado";
   }
 
   function formatServiceType(serviceType: string) {
@@ -666,6 +724,8 @@ export default async function DashboardPage({
                             latitude: request.latitude,
                             longitude: request.longitude,
                             requestedAt: request.requested_at,
+                            requestDate: request.request_date,
+                            partnerName: getPartnerName(request.partner_id),
                             address: request.attention_address || "",
                             addressReferences:
                               request.address_references || undefined,
@@ -890,6 +950,8 @@ export default async function DashboardPage({
                               "Sin sintomatología registrada",
                             status: request.status,
                             requestedAt: request.requested_at,
+                            requestDate: request.request_date,
+                            partnerName: getPartnerName(request.partner_id),
                             address: request.attention_address || "",
                             addressReferences:
                               request.address_references || undefined,
@@ -1061,6 +1123,8 @@ export default async function DashboardPage({
                                 "Sin sintomatología registrada",
                               status: request.status,
                               requestedAt: request.requested_at,
+                              requestDate: request.request_date,
+                              partnerName: getPartnerName(request.partner_id),
                               address: request.attention_address || "",
                               addressReferences:
                                 request.address_references || undefined,
@@ -1191,6 +1255,10 @@ export default async function DashboardPage({
                                   "Sin sintomatología registrada",
                                 status: request.status,
                                 requestedAt: request.requested_at,
+                                requestDate: request.request_date,
+                                partnerName: getPartnerName(
+                                  request.partner_id,
+                                ),
                                 address: request.attention_address || "",
                                 addressReferences:
                                   request.address_references || undefined,
@@ -1347,6 +1415,8 @@ export default async function DashboardPage({
                                 "Sin sintomatología registrada",
                               status: request.status,
                               requestedAt: request.requested_at,
+                              requestDate: request.request_date,
+                              partnerName: getPartnerName(request.partner_id),
                               address: request.attention_address || "",
                               addressReferences:
                                 request.address_references || undefined,
@@ -1522,6 +1592,10 @@ export default async function DashboardPage({
                                   "Sin sintomatología registrada",
                                 status: request.status,
                                 requestedAt: request.requested_at,
+                                requestDate: request.request_date,
+                                partnerName: getPartnerName(
+                                  request.partner_id,
+                                ),
                                 address: request.attention_address || "",
                                 addressReferences:
                                   request.address_references || undefined,

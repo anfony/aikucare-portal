@@ -10,6 +10,8 @@ export type RequestDetail = {
   reason: string;
   status: string;
   requestedAt: string;
+  requestDate: string;
+  partnerName: string;
 
   patientName: string;
   patientEmail: string;
@@ -46,6 +48,13 @@ function formatDate(date: string) {
     dateStyle: "long",
     timeStyle: "short",
   }).format(new Date(date));
+}
+
+function formatDateOnly(date: string) {
+  return new Intl.DateTimeFormat("es-MX", {
+    dateStyle: "long",
+    timeZone: "UTC",
+  }).format(new Date(`${date}T12:00:00.000Z`));
 }
 
 export default function RequestDetailModal({
@@ -124,10 +133,28 @@ export default function RequestDetailModal({
             <dl className="mt-5 grid gap-5 sm:grid-cols-2">
               <div>
                 <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-                  Fecha de solicitud
+                  Fecha de creación
                 </dt>
                 <dd className="mt-1 text-sm font-medium text-slate-900">
                   {formatDate(request.requestedAt)}
+                </dd>
+              </div>
+
+              <div>
+                <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  Fecha de la solicitud
+                </dt>
+                <dd className="mt-1 text-sm font-medium text-slate-900">
+                  {formatDateOnly(request.requestDate)}
+                </dd>
+              </div>
+
+              <div>
+                <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  Partner
+                </dt>
+                <dd className="mt-1 text-sm font-medium text-slate-900">
+                  {request.partnerName}
                 </dd>
               </div>
 

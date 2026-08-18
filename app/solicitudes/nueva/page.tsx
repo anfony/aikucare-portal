@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import PortalShell from "../../components/portal-shell";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import ServiceRequestForm from "../../dashboard/service-request-form";
 
 export default async function NuevaSolicitudPage() {
@@ -23,6 +24,18 @@ export default async function NuevaSolicitudPage() {
 
   if (!profile || !["admin", "partner"].includes(profile.role)) {
     redirect("/dashboard");
+  }
+
+  const adminClient = createAdminClient();
+  const { data: partnerProfiles, error: partnersError } = await adminClient
+    .from("profiles")
+    .select("id, full_name")
+    .eq("role", "partner")
+    .eq("active", true)
+    .order("full_name", { ascending: true });
+
+  if (partnersError) {
+    console.error("Error al consultar partners activos:", partnersError.message);
   }
 
   const { data: patientProfile } =
@@ -80,12 +93,11 @@ export default async function NuevaSolicitudPage() {
 
         <ServiceRequestForm
           userId={user.id}
-          partnerName={
-            profile.full_name ||
-            (profile.role === "admin"
-              ? "Administrador AikuCare"
-              : "Partner sin nombre")
-          }
+          currentUserRole={profile.role as "admin" | "partner"}
+          partners={(partnerProfiles ?? []).map((partner) => ({
+            id: partner.id,
+            name: partner.full_name || "Partner sin nombre",
+          }))}
           patientAddress={{
             postalCode: patientProfile?.postal_code,
             state: patientProfile?.state,
