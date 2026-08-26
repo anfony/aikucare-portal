@@ -10,7 +10,7 @@ on public.service_requests;
 
 create policy "service_requests_update_by_role_and_status"
 on public.service_requests
-as restrictive
+as permissive
 for update
 to authenticated
 using (
