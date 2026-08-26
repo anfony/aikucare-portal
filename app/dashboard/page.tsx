@@ -536,23 +536,40 @@ export default async function DashboardPage({
   ).length;
 
   let adminDoctors: { id: string; full_name: string | null }[] = [];
+  let adminPartners: { id: string; full_name: string | null }[] = [];
 
   if (profile?.role === "admin") {
-    const { data: doctorProfiles, error: doctorProfilesError } = await supabase
-      .from("profiles")
-      .select("id, full_name")
-      .eq("role", "doctor")
-      .eq("active", true)
-      .order("full_name");
+    const [doctorProfilesResult, partnerProfilesResult] = await Promise.all([
+      supabase
+        .from("profiles")
+        .select("id, full_name")
+        .eq("role", "doctor")
+        .eq("active", true)
+        .order("full_name"),
+      supabase
+        .from("profiles")
+        .select("id, full_name")
+        .eq("role", "partner")
+        .eq("active", true)
+        .order("full_name"),
+    ]);
 
-    if (doctorProfilesError) {
+    if (doctorProfilesResult.error) {
       console.error(
         "Error al consultar médicos activos:",
-        doctorProfilesError.message,
+        doctorProfilesResult.error.message,
       );
     }
 
-    adminDoctors = doctorProfiles ?? [];
+    if (partnerProfilesResult.error) {
+      console.error(
+        "Error al consultar partners activos:",
+        partnerProfilesResult.error.message,
+      );
+    }
+
+    adminDoctors = doctorProfilesResult.data ?? [];
+    adminPartners = partnerProfilesResult.data ?? [];
   }
 
   return (
@@ -1599,6 +1616,30 @@ export default async function DashboardPage({
                             >
                               {request.status.replace("_", " ")}
                             </span>
+
+                            {['pendiente', 'asignada'].includes(request.status) && (
+                              <EditServiceRequestButton
+                                partners={adminPartners.map((partner) => ({
+                                  id: partner.id,
+                                  name: partner.full_name || "Partner sin nombre",
+                                }))}
+                                request={{
+                                  id: request.id,
+                                  partnerId: request.partner_id,
+                                  requestDate: request.request_date,
+                                  serviceType: request.service_type as "videollamada" | "llamada" | "domicilio" | "consultorio",
+                                  symptoms: request.symptoms || request.reason,
+                                  attentionAddress: request.attention_address || "",
+                                  addressReferences: request.address_references || "",
+                                  latitude: request.latitude,
+                                  longitude: request.longitude,
+                                  medicalRecordNumber: request.medical_record_number,
+                                  patientName: request.patient_name,
+                                  patientAge: request.patient_age,
+                                  patientPhone: request.patient_phone,
+                                }}
+                              />
+                            )}
 
                             <PatientRequestDetailButton
                               request={{
