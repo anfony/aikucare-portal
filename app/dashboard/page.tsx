@@ -7,6 +7,7 @@ import { createAdminDatabaseClient } from "@/lib/supabase/admin";
 import AcceptRequestButton from "./accept-request-button";
 import CompleteRequestButton from "./complete-request-button";
 import PatientRequestDetailButton from "./patient-request-detail-button";
+import EditServiceRequestButton from "./edit-service-request-button";
 import DashboardSummaryModal from "./dashboard-summary-modal";
 
 type DashboardPageProps = {
@@ -705,6 +706,30 @@ export default async function DashboardPage({
                         >
                           {request.status.replace("_", " ")}
                         </span>
+
+                        {['pendiente', 'asignada'].includes(request.status) && (
+                          <EditServiceRequestButton
+                            partners={[{
+                              id: user.id,
+                              name: profile.full_name || "Partner sin nombre",
+                            }]}
+                            request={{
+                              id: request.id,
+                              partnerId: request.partner_id,
+                              requestDate: request.request_date,
+                              serviceType: request.service_type as "videollamada" | "llamada" | "domicilio" | "consultorio",
+                              symptoms: request.symptoms || request.reason,
+                              attentionAddress: request.attention_address || "",
+                              addressReferences: request.address_references || "",
+                              latitude: request.latitude,
+                              longitude: request.longitude,
+                              medicalRecordNumber: request.medical_record_number,
+                              patientName: request.patient_name,
+                              patientAge: request.patient_age,
+                              patientPhone: request.patient_phone,
+                            }}
+                          />
+                        )}
 
                         <PatientRequestDetailButton
                           request={{

@@ -5,6 +5,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import RequestDetailButton from "./request-detail-button";
 import DoctorAssignment from "@/app/dashboard/doctor-assignment";
 import CancelRequestButton from "@/app/dashboard/cancel-request-button";
+import EditServiceRequestButton from "@/app/dashboard/edit-service-request-button";
 import { createClient } from "@/lib/supabase/server";
 
 type AdminRequestsPageProps = {
@@ -721,6 +722,30 @@ export default async function AdminRequestsPage({
 
                   <div className="mt-5 flex flex-col gap-3 border-t border-[#e7eff1] bg-[#fbfdfd] px-1 pt-5 sm:flex-row sm:items-center sm:justify-between">
                     <div className="flex flex-wrap items-center gap-4">
+                      {['pendiente', 'asignada'].includes(request.status) && (
+                        <EditServiceRequestButton
+                          partners={partners.map((partner) => ({
+                            id: partner.id,
+                            name: partner.full_name || "Partner sin nombre",
+                          }))}
+                          request={{
+                            id: request.id,
+                            partnerId: request.partner_id,
+                            requestDate: request.request_date,
+                            serviceType: request.service_type as "videollamada" | "llamada" | "domicilio" | "consultorio",
+                            symptoms: request.symptoms || request.reason,
+                            attentionAddress: request.attention_address || "",
+                            addressReferences: request.address_references || "",
+                            latitude: request.latitude,
+                            longitude: request.longitude,
+                            medicalRecordNumber: request.medical_record_number,
+                            patientName: request.patient_name,
+                            patientAge: request.patient_age,
+                            patientPhone: request.patient_phone,
+                          }}
+                        />
+                      )}
+
                       <RequestDetailButton
                         request={{
                           id: request.id,
