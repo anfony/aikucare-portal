@@ -118,6 +118,13 @@ export async function createServiceRequestAction(
     };
   }
 
+  if (profile.role === "partner" && input.partnerId !== user.id) {
+    return {
+      success: false,
+      message: "Solo puedes crear solicitudes para tu propia organización.",
+    };
+  }
+
   const symptoms = input.symptoms.trim();
   const medicalRecordNumber = input.medicalRecordNumber.trim();
   const patientName = input.patientName.trim();

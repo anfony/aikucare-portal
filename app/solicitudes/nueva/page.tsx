@@ -58,6 +58,11 @@ export default async function NuevaSolicitudPage() {
           .maybeSingle()
       : { data: null };
 
+  const availablePartners =
+    profile.role === "partner"
+      ? (partnerProfiles ?? []).filter((partner) => partner.id === user.id)
+      : partnerProfiles ?? [];
+
   return (
     <PortalShell
       fullName={profile.full_name}
@@ -94,7 +99,7 @@ export default async function NuevaSolicitudPage() {
         <ServiceRequestForm
           userId={user.id}
           currentUserRole={profile.role as "admin" | "partner"}
-          partners={(partnerProfiles ?? []).map((partner) => ({
+          partners={availablePartners.map((partner) => ({
             id: partner.id,
             name: partner.full_name || "Partner sin nombre",
           }))}
